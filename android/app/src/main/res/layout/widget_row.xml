@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card"
+    android:clipToOutline="true"
+    android:forceDarkAllowed="false"
+    android:layoutDirection="ltr"
+    android:theme="@android:style/Theme.DeviceDefault">
+    <!-- the places of everything are worked out in Widget.java, for the size the widget has -->
+    <LinearLayout android:id="@+id/box" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical">
+        <ImageView android:id="@+id/cover" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+        <LinearLayout android:id="@+id/words" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <ImageView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tint="@color/widget_ink" />
+            <TextView android:id="@+id/author" android:layout_width="wrap_content" android:layout_height="wrap_content" 
+                android:textColor="@color/widget_quiet" android:textDirection="ltr" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+        <FrameLayout
+            android:id="@+id/goal"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:minWidth="48dp">
+            <FrameLayout
+                android:id="@+id/ring"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical|end">
+                <ImageView android:id="@+id/track" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tint="@color/widget_track" android:importantForAccessibility="no" />
+                <ImageView android:id="@+id/track_soft" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tint="@color/widget_track_soft" android:visibility="gone" android:importantForAccessibility="no" />
+                <ImageView android:id="@+id/arc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/minutes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center"
+                    android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="bold" android:textColor="@color/widget_ink" android:maxLines="1" android:importantForAccessibility="no" />
+            </FrameLayout>
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

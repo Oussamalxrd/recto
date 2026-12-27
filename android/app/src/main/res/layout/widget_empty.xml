@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card"
+    android:clipToOutline="true"
+    android:forceDarkAllowed="false"
+    android:layoutDirection="ltr"
+    android:theme="@android:style/Theme.DeviceDefault">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="8dp">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/note" android:tint="@color/widget_quiet" android:importantForAccessibility="no" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:maxLines="2" android:ellipsize="end"
+            android:text="@string/widget_empty" android:textColor="@color/widget_quiet" android:textSize="13sp" />
+    </LinearLayout>
+</FrameLayout>

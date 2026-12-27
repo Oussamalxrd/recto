@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recto</title>
+<!-- books get no network either; Google is for signing in and syncing. The Android app allows less still.
+     The place of Google's photos stands under connect-src: what is under img-src, a book could load too. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' blob: https://accounts.google.com/gsi/style; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: https://www.googleapis.com https://lh3.googleusercontent.com https://accounts.google.com/gsi/; frame-src 'self' about: blob: data: https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="claude:search" content="Recto is an EPUB reader that runs in the page: add your own .epub files, keep them on a shelf, and read with a real page curl, slide, fade or scroll. It has reading themes, fonts and spacing, contents, bookmarks, highlights and notes, full-text search, a line guide and daily reading goals. White, serif-titled library with floating glass controls, in the spirit of a phone's own books app.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <main id="home" class="tab"></main>
+  <main id="library" class="tab" hidden></main>
+  <main id="search" class="tab" hidden></main>
+  <nav class="tabbar glass" role="tablist" style="--i:0">
+    <div class="blob"></div>
+    <button type="button" role="tab" data-tab="home" aria-selected="true"></button>
+    <button type="button" role="tab" data-tab="library" aria-selected="false"></button>
+    <button type="button" role="tab" data-tab="search" aria-selected="false"></button>
+  </nav>
+</div>
+<div id="flight" hidden>
+  <div id="reader" class="light">
+    <div class="stage"></div>
+    <div class="flow" hidden></div>
+    <div class="guide"></div>
+    <div class="dimmer"></div>
+    <div class="chrome"></div>
+  </div>
+  <div id="door" hidden><div class="face"></div><div class="lining"></div></div>
+</div>
+<div id="layers"></div>
+<input id="picker" type="file" accept=".epub,application/epub+zip" multiple hidden>
+<script src="js/start.js"></script>
+<script src="js/version.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

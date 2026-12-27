@@ -1,0 +1,13 @@
+# signing key: back it up, never publish it
+*.jks
+keystore.properties
+local.properties
+.gradle/
+build/
+*.apk
+dist/
+.DS_Store
+.idea/
+
+# private working notes
+prompts/

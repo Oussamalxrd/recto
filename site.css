@@ -1,0 +1,24 @@
+/* Recto. Copyright (C) 2026 Oussamalxrd. SPDX-License-Identifier: AGPL-3.0-only */
+/* the home page and the privacy policy; the app has its own style in web/css */
+@font-face { font-family: "Recto Display"; src: url("web/fonts/source-serif-4-latin-opsz-normal.woff2") format("woff2"); font-weight: 400 900; }
+:root { color-scheme: light dark; --bg: #fff; --ink: #111; --ink2: #6b6b70; --line: #e4e4e8; --blue: #0a6fe8; }
+@media (prefers-color-scheme: dark) { :root { --bg: #000; --ink: #f4f4f6; --ink2: #a0a0a8; --line: #2a2a2e; --blue: #58a6ff; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 56px 24px 72px; }
+.icon { display: block; border-radius: 20px; margin-bottom: 18px; }
+h1, h2 { font-family: "Recto Display", Georgia, serif; line-height: 1.2; letter-spacing: -.01em; }
+h1 { font-size: 40px; margin: 0 0 10px; }
+h2 { font-size: 22px; margin: 38px 0 8px; }
+p, ul { margin: 0 0 14px; }
+ul { padding-left: 22px; }
+li { margin-bottom: 6px; }
+.lead { font-size: 20px; line-height: 1.5; color: var(--ink2); }
+a { color: var(--blue); }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.acts a { padding: 10px 20px; border-radius: 24px; border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 600; font-size: 16px; }
+.acts .main { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+/* wider than the text where there is room */
+.shot { display: block; width: min(100vw - 32px, 880px); margin: 40px 0 0 50%; transform: translateX(-50%); }
+.shot img { display: block; width: 100%; height: auto; }
+footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink2); }

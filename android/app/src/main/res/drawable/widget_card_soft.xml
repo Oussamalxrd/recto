@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The paper grain never reaches a corner: up to Android 11 nothing cuts it, and a tiled picture can't be round. So it lies in
+     three rectangles that stay inside every corner of 28dp or less, the largest a widget has. The rim has the plain colour. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="@color/widget_card_soft" />
+            <corners android:radius="@dimen/widget_corner" />
+        </shape>
+    </item>
+    <item android:left="20dp" android:top="3dp" android:right="20dp" android:bottom="3dp"><bitmap android:src="@drawable/widget_grain" android:tileMode="repeat" /></item>
+    <item android:left="3dp" android:top="20dp" android:right="3dp" android:bottom="20dp"><bitmap android:src="@drawable/widget_grain" android:tileMode="repeat" /></item>
+    <item android:left="10dp" android:top="10dp" android:right="10dp" android:bottom="10dp"><bitmap android:src="@drawable/widget_grain" android:tileMode="repeat" /></item>
+</layer-list>

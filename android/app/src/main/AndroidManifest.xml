@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- updates from GitHub and sync with the person's own Google Drive; the web view itself has no network -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- the notification when the reading goal is reached, asked for in Settings only -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- the brightness slider moves the phone's own brightness, once the person allows it -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <supports-screens android:smallScreens="true" android:normalScreens="true" android:largeScreens="true" android:xlargeScreens="true" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/icon"
+        android:theme="@style/App"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_old"
+        android:dataExtractionRules="@xml/backup"
+        android:enableOnBackInvokedCallback="true"
+        android:hardwareAccelerated="true"
+        android:largeHeap="true"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".RectoActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustNothing"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|colorMode">
+            <!-- "Open with" from a file manager, browser, mail or chat app -->
+            <intent-filter android:label="@string/open_label">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" android:mimeType="application/epub+zip" />
+                <data android:scheme="content" android:mimeType="application/epub" />
+                <data android:scheme="content" android:mimeType="application/x-epub+zip" />
+            </intent-filter>
+            <!-- file managers that do not know the type but keep the name -->
+            <intent-filter android:label="@string/open_label">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="*" android:mimeType="application/octet-stream"
+                    android:pathPattern=".*\\.epub" />
+                <data android:pathPattern=".*\\..*\\.epub" />
+                <data android:pathPattern=".*\\..*\\..*\\.epub" />
+            </intent-filter>
+            <intent-filter android:label="@string/add_label">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/epub+zip" />
+            </intent-filter>
+        </activity>
+        <!-- The icon on the Home Screen, AppIcon.java: exactly one of the two is on. The first keeps the name the activity had
+             up to 1.3, or the icons that are out there would vanish with the update. Neither name may ever change. -->
+        <activity-alias android:name=".MainActivity" android:targetActivity=".RectoActivity" android:icon="@mipmap/icon" android:enabled="true" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Ribbon" android:targetActivity=".RectoActivity" android:icon="@mipmap/icon_ribbon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <receiver android:name=".Updater$Receiver" android:exported="false" />
+        <!-- the widget on the Home Screen. After midnight, in another time zone or after an update of Recto it is drawn again -->
+        <receiver android:name=".Widget" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
+        </receiver>
+        <!-- a book that is being shared; closed to everyone but the app the person picks -->
+        <provider android:name=".Shared" android:authorities="${applicationId}.shared" android:exported="false" android:grantUriPermissions="true" />
+    </application>
+</manifest>

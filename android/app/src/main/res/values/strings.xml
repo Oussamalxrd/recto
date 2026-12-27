@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Recto</string>
+    <string name="open_label">Read in Recto</string>
+    <string name="add_label">Add to Recto</string>
+    <string name="widget_about">The book you are reading, and today’s goal</string>
+    <string name="widget_empty">Open a book in Recto</string>
+    <string name="widget_done">Today’s reading goal reached</string>
+</resources>

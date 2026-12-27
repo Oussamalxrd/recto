@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Recto Test: nothing of it goes into Google's backup, and it does not offer itself for the reader's books -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application android:usesCleartextTraffic="true" android:allowBackup="false" tools:replace="android:usesCleartextTraffic,android:allowBackup">
+        <activity android:name=".RectoActivity">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+    </application>
+</manifest>

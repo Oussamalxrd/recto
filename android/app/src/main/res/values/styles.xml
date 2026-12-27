@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#FFFFFF</color>
+    <color name="icon_ground">#16324A</color>
+    <color name="ribbon_ground">#0E5A46</color>
+    <color name="widget_card">#FFFFFF</color>
+    <color name="widget_card_soft">#FCFCFC</color>
+    <color name="widget_ink">#000000</color>
+    <color name="widget_quiet">#6B6B72</color>
+    <color name="widget_track">#E5E5EA</color>
+    <color name="widget_track_soft">#E5E5EA</color>
+    <dimen name="widget_corner">27dp</dimen>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:colorBackground">@color/ground</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:colorAccent">#0A7AFF</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

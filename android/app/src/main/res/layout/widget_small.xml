@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card"
+    android:clipToOutline="true"
+    android:forceDarkAllowed="false"
+    android:layoutDirection="ltr"
+    android:theme="@android:style/Theme.DeviceDefault">
+    <LinearLayout android:id="@+id/box" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_horizontal">
+            <ImageView android:id="@+id/cover" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+            <FrameLayout
+                android:id="@+id/goal"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+                <FrameLayout
+                    android:id="@+id/ring"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|end">
+                    <ImageView android:id="@+id/track" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tint="@color/widget_track" android:importantForAccessibility="no" />
+                    <ImageView android:id="@+id/track_soft" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tint="@color/widget_track_soft" android:visibility="gone" android:importantForAccessibility="no" />
+                    <ImageView android:id="@+id/arc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+                    <TextView android:id="@+id/minutes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center"
+                        android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="bold" android:textColor="@color/widget_ink" android:maxLines="1" android:importantForAccessibility="no" />
+                </FrameLayout>
+            </FrameLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/foot" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ProgressBar android:id="@+id/bar" style="@android:style/Widget.DeviceDefault.ProgressBar.Horizontal" android:layout_width="0dp" android:layout_height="3.5dp" android:layout_weight="1" android:minHeight="0dp" android:maxHeight="4dp" android:progressDrawable="@drawable/widget_bar" android:max="100" />
+            <ProgressBar android:id="@+id/bar_soft" style="@android:style/Widget.DeviceDefault.ProgressBar.Horizontal" android:layout_width="0dp" android:layout_height="3.5dp" android:layout_weight="1" android:minHeight="0dp" android:maxHeight="4dp" android:progressDrawable="@drawable/widget_bar_soft" android:visibility="gone" android:max="100" />
+            <TextView android:id="@+id/percent" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:importantForAccessibility="no" 
+                android:textColor="@color/widget_quiet" android:textDirection="ltr" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- one colour: a gap on both sides keeps the ribbon apart from the pages -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M48.46,38.23C42.72,36.05 35.5,35.85 28.08,37.44V67.68C35.5,66.09 42.72,66.22 48.46,68.35ZM59.54,38.23C65.28,36.05 72.5,35.85 79.92,37.44V67.68C72.5,66.09 65.28,66.22 59.54,68.35Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M50.76,37.44H57.24V82.08L54,78.48L50.76,82.08Z" />
+</vector>
