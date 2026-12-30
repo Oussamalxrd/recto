@@ -19,7 +19,8 @@ const map = {
     star: 'star-bold', done: 'check-circle-bold', undone: 'circle-bold', folder: 'folder-simple-bold', folderPlus: 'folder-simple-plus-bold',
     user: 'user-circle-fill', info: 'info-bold', globe: 'globe-bold', file: 'file-plus-bold', clear: 'x-circle-fill',
     download: 'download-simple-bold', upload: 'upload-simple-bold', reset: 'arrow-counter-clockwise-bold', flame: 'flame-fill',
-    cloud: 'cloud', cloudDone: 'cloud-check-bold', sync: 'arrows-clockwise-bold', signOut: 'sign-out-bold',
+    tabDiscover: 'compass-fill',
+    cloud: 'cloud', cloudDone: 'cloud-check-bold', sync: 'arrows-clockwise-bold', signOut: 'sign-out-bold', clock: 'clock-bold',
 }
 const out = {}
 for (const [k, n] of Object.entries(map)) {

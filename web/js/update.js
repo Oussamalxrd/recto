@@ -4,6 +4,8 @@
 import { db, save } from './store.js'
 import { NEWS, linesOf, shortLine } from './news.js'
 import { appIcon } from './appicon.js'
+import { off } from './trial.js'
+import { showMe } from './demo.js'
 import { h, fill, iconEl, button, native, haptic, sheet, toast } from './ui.js'
 
 const REST = 3 * 86400e3 // how long Later keeps the card away
@@ -106,6 +108,7 @@ export const dotted = (el, name) => live(el, () => {
 /** The row in Account. In a browser there is none: that has the newest version by itself. */
 export const updatesRow = () => {
     if (!native) return null
+    if (off) return h('div.set-row', iconEl('download'), h('span', 'Updates'), h('em', 'Off'))
     const row = h('button.set-row', { type: 'button', onclick: () => {
         if (update.offered) return notes()
         haptic()
@@ -120,6 +123,7 @@ export const updatesRow = () => {
 export const whatsNew = onclose => {
     const title = 'What’s New in Recto'
     const s = sheet({ title, size: 'large', cls: 'account-page.with-foot.news', onclose, body: [appIcon(), h('h2', title),
-        h('ul', NEWS[0].rows.filter(r => native || !r.app).map(r => h('li', h('span.sign' + (r.tinted ? '.tinted' : ''), iconEl(r.icon)), h('div', h('b', r.title), h('p', r.text)))))] })
+        h('ul', NEWS[0].rows.filter(r => native || !r.app).map(r => h('li', h('span.sign' + (r.tinted ? '.tinted' : ''), iconEl(r.icon)), h('div', h('b', r.title), h('p', r.text),
+            r.show ? h('button.show-me', { type: 'button', 'aria-label': `Show Me: ${r.title}`, onclick: e => showMe(r.show, e.currentTarget) }, 'Show Me') : null))))] })
     s.panel.append(h('div.foot-bar', h('button.wide.main', { type: 'button', onclick: () => { haptic(); s.close() } }, 'Continue')))
 }

@@ -25,7 +25,19 @@ const PLACE = ['pos', 'progress'], STATUS = ['finished', 'want'], DETAILS = ['ti
 const place = b => ({ pos: b.pos ? { s: b.pos.s, o: b.pos.o ?? 0 } : null, progress: b.progress ?? 0 })
 const status = b => ({ finished: b.finished || null, want: !!b.want })
 const details = b => ({ title: b.title ?? '', author: b.author ?? '', sortTitle: b.sortTitle ?? '', sortAuthor: b.sortAuthor ?? '' })
-const spot = b => b.pos ? b.pos.s + ':' + (b.pos.o ?? 0) : '' // the page number of a place differs per screen
+export const spot = b => b.pos ? b.pos.s + ':' + (b.pos.o ?? 0) : '' // the page number of a place differs per screen
+/** Another device's place has come for the open book, and what is on the screen is still the one from before. Writing that
+ *  down would date the old place as the newest. seen: { was, here }, the book's spot when the reader last wrote or went to it,
+ *  and the screen's then; null while the book is opening. here: the screen's now, another one once a page has been turned. */
+export const overtaken = (b, seen, here) => !seen || spot(b) !== seen.was && here === seen.here
+/** The last page a browser noted while it was closing, { pos, progress, opened }: it was read then, not now. */
+export const noted = (b, last) => {
+    if (last.opened <= Math.max(b.opened ?? 0, b.t?.p ?? 0)) return false
+    const was = spot(b), { p, ...t } = times(b), { pos, progress, opened } = last
+    Object.assign(b, pos && { pos, progress }, { opened })
+    if (spot(b) !== was) b.t = { ...t, p: opened }
+    return true
+}
 /** What a bookmark or highlight is known by. A bookmark without a date is known by its place. */
 export const keyOf = m => m.id ?? 'b' + (m.t || m.s + ':' + (m.o ?? m.a))
 const plain = ({ u, ...m }) => J(m, Object.keys(m).sort())
@@ -159,7 +171,7 @@ export const renewDevice = db => {
 
 /* ---------------------------------- file ---------------------------------- */
 
-const KEEP = ['id', 'lang', 'series', 'translator', 'added', 'opened', 'size', 'w', 'h', 'color', 'rtl']
+const KEEP = ['id', 'lang', 'series', 'translator', 'added', 'opened', 'size', 'w', 'h', 'color', 'rtl', 'free']
 const byKey = (a, b) => keyOf(a) < keyOf(b) ? -1 : 1
 const sorted = o => Object.fromEntries(Object.entries(o ?? {}).sort(([a], [b]) => a < b ? -1 : 1))
 const recent = (o, now) => sorted(Object.fromEntries(Object.entries(o ?? {}).filter(([, t]) => t > now - FAR)))
@@ -237,6 +249,7 @@ export const merge = (db, r, now = Date.now()) => {
         if ((o.opened ?? 0) > (b.opened ?? 0)) { b.opened = o.opened; out.shelf = true }
         b.added = Math.min(b.added || o.added, o.added || b.added)
         if (b.rtl == null && o.rtl != null) { b.rtl = o.rtl; out.shelf = true } // read from the same file, so never two answers
+        if (o.free && !(b.free >= o.free)) { b.free = o.free; out.shelf = true } // which free book it is: no date, and of two the same one everywhere
         if (o.f && (!b.f || later(b.f.u, J(b.f), o.f.u, J(o.f)))) b.f = { ...o.f }
         if (mergeMarks(b, o)) out.marks.push(id)
         b.t = t

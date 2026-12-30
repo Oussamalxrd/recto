@@ -6,6 +6,7 @@ import { SectionView } from './section.js'
 export class Flow extends EventTarget {
     views = new Map()
     loc = null
+    away = false // on the way to a place: what is on the screen until then is no place of the reader's
     #loading = new Map()
     #extending = null
 
@@ -141,10 +142,14 @@ export class Flow extends EventTarget {
         return { s: c.v.index, y, k: Math.min(c.v.pages - 1, Math.floor(y / this.m.ph)), o: this.offset(c) }
     }
 
-    #track() {
+    /** Where the text is now: while it scrolls, loc is a moment old, and may be in the chapter before. */
+    look() {
         const at = this.#locate()
-        if (!at) return
-        this.loc = at
+        if (at) this.loc = at
+        return !!at
+    }
+    #track() {
+        if (!this.look()) return
         this.dispatchEvent(new CustomEvent('move', { detail: { how: 'turn' } }))
     }
 
@@ -180,8 +185,14 @@ export class Flow extends EventTarget {
 
     view() { return this.loc && this.views.get(this.loc.s) }
 
-    async goTo(target) {
+    /** word: a place { s, o } that has to be on the screen afterwards. If the target would leave it out, it goes there instead.
+     *  Pager.goTo() takes options of its own in the same place, and reader.js calls both alike. */
+    async goTo(target, { word } = {}) {
         const token = this.goToken = {}
+        this.away = true
+        try { await this.#goTo(token, target, word) } finally { if (token === this.goToken) this.away = false }
+    }
+    async #goTo(token, target, word) {
         const s = this.order.includes(target.s) ? target.s
             : this.order.reduce((a, b) => Math.abs(b - target.s) < Math.abs(a - target.s) ? b : a)
         if (!this.views.get(s)?.placed) {
@@ -202,15 +213,23 @@ export class Flow extends EventTarget {
         await this.#extending
         await this.#extend(goal)
         if (token !== this.goToken || v.dead) return
+        if (word && !this.#holds(goal(), word)) return this.goTo(word)
         this.host.scrollTop = goal()
         this.#track()
         this.#extend()
     }
+    /** Whether a place is on the screen, with its whole line, once the text is scrolled to there. */
+    #holds(top, { s, o }) {
+        const { host, m } = this, v = this.views.get(s)
+        if (!v?.placed) return false
+        const y = v.slot.offsetTop + this.heightOf(v, o) - Math.min(top, host.scrollHeight - host.clientHeight)
+        return y > m.top - 6 && y < host.clientHeight - m.bottom - this.style.fs * 2
+    }
 
-    async restyle(o) {
+    async restyle(o, word) {
         const { s } = this.loc
         this.#clear()
-        await this.goTo({ s, o })
+        await this.goTo({ s, o }, { word })
         this.dispatchEvent(new CustomEvent('restyled'))
     }
     async recolour() {

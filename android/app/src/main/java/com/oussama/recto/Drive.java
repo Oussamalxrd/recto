@@ -165,10 +165,13 @@ final class Drive {
 
     /** The address in files/test-server. Only this phone or the computer it is plugged into, never a real service. */
     static String pretend(Context c) throws IOException {
+        if (!pretends(c)) throw new IOException("This is off in Recto Test");
         String s = new String(Files.readAllBytes(new File(c.getFilesDir(), "test-server").toPath())).trim();
         if (!s.matches("http://127\\.0\\.0\\.1:\\d+")) throw new IOException("Recto Test only talks to 127.0.0.1");
         return s;
     }
+
+    static boolean pretends(Context c) { return new File(c.getFilesDir(), "test-server").isFile(); }
 
     private HttpURLConnection open(String method, String url) throws IOException {
         String t = token;

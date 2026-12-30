@@ -511,17 +511,29 @@ export class SectionView {
         return [...r.getClientRects()].filter(b => b.width).pop() ?? null
     }
 
-    /** Word boundaries around an offset, looking across inline elements. */
-    wordAt(offset) {
-        const at = this.locate(offset)
-        if (!at) return null
+    /** The text of the paragraph an offset is in, as the file has it, and the offset it begins at. */
+    #paragraph(at) {
         const { nodes, starts } = this.text
         const block = this.blockOf(at.node)
         let a = at.at, b = at.at
         while (a > 0 && block.contains(nodes[a - 1])) a--
         while (b < nodes.length - 1 && block.contains(nodes[b + 1])) b++
         const str = nodes.slice(a, b + 1).map(n => n.data).join('')
-        const base = starts[a]
+        return { str, base: starts[a] }
+    }
+    /** What stands before and behind a passage in its paragraph. */
+    around(start, end) {
+        const at = this.locate(start)
+        if (!at) return { before: '', after: '' }
+        const { str, base } = this.#paragraph(at)
+        return { before: str.slice(0, start - base), after: str.slice(end - base) }
+    }
+
+    /** Word boundaries around an offset, looking across inline elements. */
+    wordAt(offset) {
+        const at = this.locate(offset)
+        if (!at) return null
+        const { str, base } = this.#paragraph(at)
         const lang = this.doc.documentElement.lang || undefined
         let seg
         try { seg = new Intl.Segmenter(lang, { granularity: 'word' }) }

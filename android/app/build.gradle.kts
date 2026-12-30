@@ -62,6 +62,12 @@ android {
 
 dependencies { implementation("com.google.android.gms:play-services-auth:22.0.0") }
 
+// Recto Test stays on a phone and is installed over again and again, so each build counts higher than the one before: the
+// minutes since 1970. Recto's own code comes from its version alone.
+androidComponents {
+    onVariants(selector().withBuildType("trial")) { v -> v.outputs.forEach { it.versionCode.set((System.currentTimeMillis() / 60_000).toInt()) } }
+}
+
 // the web app goes into the APK as assets/web
 val copyWeb = tasks.register<Sync>("copyWeb") {
     from(web)

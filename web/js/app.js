@@ -24,14 +24,18 @@ import { startWidget, tellWidget } from './widget.js'
 import { goalPage } from './goal.js'
 import { notification } from './notification.js'
 import { streakPage } from './streak.js'
+import { phone } from './dictionary/phone.js'
 import { sync } from './sync/sync.js'
 import { drive } from './sync/drive.js'
+import { phoneBar, TopBar } from './topbar.js'
+import { free, startFree, tellFree } from './free.js'
+import { bindDiscover, drawDiscover, discoverBack, wareChanged, tellCover } from './discover.js'
 
 const flight = $('#flight'), readerEl = $('#reader'), door = $('#door'), shelf = $('#app')
 /** The cover turns on its spine: 1 for one on the left, -1 on the right. */
 const hinge = b => door.classList.toggle('from-right', spineRight(b)) ? -1 : 1
 const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
-const draw = { home: drawHome, library: drawLibrary, search: () => { drawSearch(); $('#search').refresh?.() } }
+const draw = { home: drawHome, library: drawLibrary, discover: drawDiscover, search: () => { drawSearch(); $('#search').refresh?.() } }
 
 const app = {
     tab: 'home',
@@ -42,15 +46,16 @@ const app = {
     refresh() {
         drawHome()
         drawLibrary()
+        if ($('#discover').firstChild) drawDiscover()
         if ($('#search').firstChild) $('#search').refresh()
     },
 
     showTab(name) {
         const old = this.tab
-        const names = ['home', 'library', 'search']
+        const names = Object.keys(TABS)
         $('.tabbar').style.setProperty('--i', names.indexOf(name))
         for (const b of document.querySelectorAll('.tabbar button')) b.setAttribute('aria-selected', b.dataset.tab === name)
-        if (old === name) return glide($('#' + name), 0)
+        if (old === name) return name === 'discover' && discoverBack(true) || glide($('#' + name), 0)
         endSelect(true)
         this.tab = name
         for (const n of names) $('#' + n).hidden = n !== name
@@ -93,6 +98,7 @@ const app = {
         if (!still) haptic()
         closeAll()
         endSelect(true)
+        topBar.book = true
         flight.hidden = false
         const W = innerWidth, H = innerHeight
         const r = cover?.isConnected ? cover.getBoundingClientRect() : null
@@ -121,6 +127,7 @@ const app = {
         } catch (e) {
             console.warn(e)
             flight.hidden = true
+            topBar.book = false
             reader.close()
             dialog({ title: 'This book can’t be opened', message: e.message, actions: [{ label: 'OK' }] })
         }
@@ -166,6 +173,7 @@ const app = {
         dim(null)
         reader.close()
         bars()
+        topBar.book = false
         shelf.style.visibility = ''
         shelf.inert = false
         this.refresh()
@@ -286,6 +294,7 @@ const app = {
             return true
         }
         if (this.tab === 'library' && libraryBack()) return true
+        if (this.tab === 'discover' && discoverBack()) return true
         if (this.tab !== 'home') { this.showTab('home'); return true }
         return false
     },
@@ -293,12 +302,16 @@ const app = {
 
 const version = globalThis.RECTO_VERSION ?? '0'
 const reader = new Reader(readerEl)
+const topBar = new TopBar()
 bind(app)
 bindHome(app)
 bindAccount(app)
+free.bind(app, wareChanged)
+bindDiscover(app)
 
 reader.addEventListener('exit', () => app.closeBook())
 reader.addEventListener('bars', e => bars(e.detail))
+reader.addEventListener('controls', e => { topBar.controls = e.detail })
 reader.addEventListener('brightness', e => brightness(e.detail))
 
 // pull the page down to put the book away
@@ -341,6 +354,7 @@ const phoneBrightness = (v, allowed) => {
 const bars = style => {
     const night = style ? style.dark : system.dark
     native?.barStyle(night)
+    topBar.look(night, style?.low)
     $('meta[name="theme-color"]')?.setAttribute('content', style?.bg ?? (system.dark ? '#000000' : '#ffffff'))
 }
 
@@ -350,8 +364,10 @@ const bars = style => {
 document.head.append(h('style', READING_FONTS.filter(f => f !== 'original').map(fontFaceCSS).join('\n')
     + fontFaceCSS('display')))
 
-const TABS = { home: ['homeFill', 'Home'], library: ['tabLibrary', 'Library'], search: ['tabSearch', 'Search'] }
+const TABS = { home: ['homeFill', 'Home'], library: ['tabLibrary', 'Library'], ...free.possible && { discover: ['tabDiscover', 'Discover'] }, search: ['tabSearch', 'Search'] }
+$('.tabbar').style.setProperty('--n', Object.keys(TABS).length)
 for (const b of document.querySelectorAll('.tabbar button')) {
+    if (!TABS[b.dataset.tab]) { b.remove(); continue }
     const [ic, label] = TABS[b.dataset.tab]
     b.innerHTML = icon(ic) + `<span>${label}</span>`
     b.addEventListener('click', () => { haptic(); app.showTab(b.dataset.tab) })
@@ -391,6 +407,7 @@ const insets = (top, bottom, left, right) => {
     s.setProperty('--sab', bottom + 'px')
     s.setProperty('--sal', left + 'px')
     s.setProperty('--sar', right + 'px')
+    topBar.draw()
     reader.refit()
 }
 
@@ -412,6 +429,7 @@ const boot = async () => {
     vibration.set(db.prefs.vibration)
     colour.show()
     bars()
+    phoneBar.start()
     system.addEventListener('change', () => reader.book || bars())
     await starter()
     app.refresh()
@@ -461,7 +479,10 @@ globalThis.recto = {
     goalReached: () => app.goalReached(),
     widget: { book: id => app.fromWidget(id), goal: () => app.fromWidget() },
     update: state => update.set(state),
+    status: s => phoneBar.tell(s),
     drive, sync, picture,
+    dictionary: said => phone.tell(said),
+    free: said => 'cover' in said ? tellCover(said) : tellFree(said),
     copying: n => app.adding(n),
     say: text => toast(text, 'file'),
     inbox: (json, open) => { app.openOnAdd = open; return app.take(JSON.parse(json), addInbox) },
@@ -473,4 +494,5 @@ try { await boot() } catch (e) { globalThis.RECTO_FAILED?.(); throw e } // start
 sync.start({ refresh: () => reader.book || app.busy || app.refresh(), reader, removed: b => app.removed(b), photo: googlePhoto })
 globalThis.recto.booted = true
 startWidget(() => reader.book)
+startFree()
 setTimeout(async () => { if ([await renewCovers(), await sharpenCovers()].includes(true) && !reader.book && !app.busy) app.refresh() }, 1500)

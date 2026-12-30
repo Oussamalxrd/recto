@@ -195,6 +195,7 @@ final class Updater {
     }
 
     private static String reason(Exception e) {
+        if (BuildConfig.TRIAL && e instanceof java.net.ConnectException) return "Updates are off in Recto Test";
         if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException || e instanceof java.net.SocketTimeoutException)
             return "No connection to GitHub";
         if (e instanceof javax.net.ssl.SSLException) return "No secure connection to GitHub";

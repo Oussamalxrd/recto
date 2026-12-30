@@ -1,8 +1,14 @@
 // Recto. Copyright (C) 2026 Oussamalxrd. SPDX-License-Identifier: AGPL-3.0-only
 // What is new, for the page that opens once after an update, and which version may show it. The newest one stands first.
 // A small fix gets no entry and shows no page. Four rows at most, of two lines each. app: only in the Android app.
+// show: a demonstration of demos.js, behind the button "Show Me"; for what has to be found or done, not for what is there to see.
 
 export const NEWS = [
+    { version: '1.5', rows: [
+        { icon: 'lookup', title: 'Look Up, even offline', text: 'Hold a word to see what it means.', show: 'lookup' },
+        { icon: 'tabDiscover', title: 'Free books in Discover', text: 'Nearly 500, in five languages.' },
+        { icon: 'clock', title: 'A calmer top bar', text: 'Just time and battery, or nothing.', app: true, show: 'clock' },
+    ] },
     { version: '1.4', rows: [
         { icon: 'home', title: 'A new Home and Library', text: 'Books and goals on one page, and a Library in your own order.' },
         { icon: 'widget', title: 'A Home Screen widget', text: 'The book you’re reading and today’s goal, one tap away.', app: true },

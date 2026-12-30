@@ -91,7 +91,7 @@ Open `android/` in Android Studio, or:
     cd android
     ./gradlew :app:assembleDebug      # gradlew.bat on Windows; adds chrome://inspect
 
-Needs a JDK (17+) and the Android SDK with `platforms;android-36`. The APK is in `android/app/build/outputs/apk/`, on Windows in `%LOCALAPPDATA%\recto-build\app\outputs\apk\`. To run it in a browser, serve `web/` from any static server (`npx serve web`). `node tools/artifact.cjs` writes `dist/`, the version published on claude.ai.
+Needs a JDK (17+) and the Android SDK with `platforms;android-36`. The APK is in `android/app/build/outputs/apk/`, on Windows in `%LOCALAPPDATA%\recto-build\app\outputs\apk\`. To run it in a browser, serve `web/` from any static server (`npx serve web`); `node tools/serve.mjs` also has the dictionaries for Look Up. `node tools/artifact.cjs` writes `dist/`, the version published on claude.ai.
 
 ## Release
 
@@ -165,20 +165,28 @@ How it works: every device writes one file and reads the others', so nothing is 
 | `web/js/sync/` | `state.js` combines devices, `sync.js` runs it, `drive.js` talks to Google Drive |
 | `web/js/account.js` | the Account page: who is reading, signing in, syncing, and the way to everything below |
 | `web/js/settings.js` | settings, and what Recto says about itself; pages of Account |
+| `web/js/topbar.js`, `clock.js` | Recto’s own clock and battery, in the place of the phone’s bar and in the margin of a book |
 | `web/js/colour.js` | the colour of the goals and links, and the five dots that choose it |
 | `web/js/appicon.js` | which of the two app icons is chosen; `AppIcon.java` changes it on the Home Screen |
 | `web/js/me.js`, `picture.js` | the reader's name and picture: kept on this device, chosen and cut out in a circle |
 | `web/js/vibration.js` | what can be felt, and how strongly |
 | `web/js/update.js` | what the reader sees of an update: the card on Home, its notes, and "What's New" afterwards |
+| `web/js/lookup.js`, `web/js/dictionary/` | Look Up: the panel, and finding a word; `german.js` knows verbs in two parts and compounds, `english.js` and `french.js` what stands round an apostrophe or a hyphen, older spellings, and which word a sentence means, `spanish.js` the pronouns behind a verb, `arabic.js` words without vowel signs and what is written together with them. `list.js` says which dictionaries can be downloaded, `shelf.js` has them, with the files in `browser.js` (IndexedDB) or `phone.js` (`Dictionaries.java`) |
+| `web/js/dictionaries.js` | the page Dictionaries, in Settings and over a book: download, cancel, delete |
+| `web/js/discover.js`, `free.js` | free books: the Discover tab, the rows on Home and the page of a book; getting one into the library |
+| `web/js/shelf.js`, `freelist.js`, `web/img/shelf/` | which free books there are, from Project Gutenberg, Standard Ebooks and Hindawi: titles, authors, numbers and genres, and small covers for the first rows. The books themselves are kept nowhere: each comes from its source's own server |
+| `web/js/epub/join.js` | makes one EPUB out of a work in several volumes |
+| `web/js/trial.js` | whether this is Recto Test, where signing in, syncing, updates and downloads are off |
 | `web/js/start.js` | what the page says where the web view or browser is too old for Recto, in old JavaScript |
 | `web/js/news.js` | the rows of "What's New", and when that page shows |
-| `android/` | the shell: file access, system bars, brightness, volume keys, haptics; `Updater.java`, `Drive.java`, `GoalNote.java`, `Widget.java` (the Home Screen), `Photo.java` (the reader's picture, from the phone or the Google account), `AppIcon.java` (the launcher's entries), `Shared.java` (lends books to the app chosen for sharing) |
+| `web/js/demos.js`, `demo.js` | "Show Me" on that page: the steps of each demonstration, and the small screen that plays them with Recto's own parts |
+| `android/` | the shell: file access, system bars, brightness, volume keys, haptics; `Updater.java`, `Drive.java`, `GoalNote.java`, `Widget.java` (the Home Screen), `Photo.java` (the reader's picture, from the phone or the Google account), `AppIcon.java` (the launcher's entries), `Shared.java` (lends books to the app chosen for sharing), `Dictionaries.java` (the dictionaries of Look Up), `Gutenberg.java`, `StandardEbooks.java` and `Hindawi.java` (free books, each from its own server, on `BookSource.java`), `SourcePage.java` (the page of a source in a window) |
 | `CLAUDE.md` | notes for working on this with Claude Code |
 | `docs/screenshots/` | the pictures in this file and on the project page, each for light and dark |
 | `index.html`, `privacy.html` | the project's web pages; Google requires both for the sign-in |
-| `tools/` | release script; a pretend Google Drive and GitHub for Recto Test, the copy of the app that tests run in; the headless browser for tests; regenerate `icons.js` and `fontdata.js` from npm packages; `widget-font.py` makes the widget's font, `widget-grain.mjs` the paper grain of its Soft background |
+| `tools/` | release script; a pretend Google Drive and GitHub for Recto Test, the copy of the app that tests run in, and `test-app.mjs`, which installs it over an older one; `stats.mjs`, which shows how often each release was downloaded; the headless browser for tests; regenerate `icons.js` and `fontdata.js` from npm packages; `widget-font.py` makes the widget's font, `widget-grain.mjs` the paper grain of its Soft background; `dictionary.mjs` makes a dictionary for Look Up out of Wiktionary; `serve.mjs` is Recto in a browser, with a pretend place for those dictionaries (`pretend-dictionaries.mjs`); `pretend-sources.mjs` stands in for the sources of free books |
 
-Book scripts never run: chapters are cleaned on load and shown in frames without script permission. The web view itself has no network access; only `Updater.java` (GitHub), `Drive.java` (Google Drive) and `Photo.java` (the photo of the Google account) do.
+Book scripts never run: chapters are cleaned on load and shown in frames without script permission. The web view itself has no network access; only `Updater.java` (GitHub), `Drive.java` (Google Drive), `Gutenberg.java`, `StandardEbooks.java` and `Hindawi.java` (a free book when Get is tapped, and the covers of the last two), `Photo.java` (the photo of the Google account) and `Dictionaries.java` (GitHub Pages) do. If a source answers with a page instead of a book, as to see whether a person is there, `SourcePage.java` shows that page in a window of its own, where the reader passes the check; Recto itself never does.
 
 Recto is made by Oussama, with the help of Claude Code.
 
@@ -188,4 +196,4 @@ Copyright © 2026 Oussamalxrd. Recto is free software under the [GNU Affero Gene
 
 The name “Recto” and its two icons stay reserved: unchanged copies may carry them, a changed version needs its own. As an additional permission under section 7 of the licence, Recto may be combined with Google's sign-in libraries and passed on like that.
 
-Code, icons, fonts and the starter book by others keep their own licences: `web/licenses.txt`, also under Account > About > Acknowledgements.
+Code, icons, fonts, the starter book and the small covers by others keep their own licences, and so do the dictionaries, which are made from [Wiktionary](https://www.wiktionary.org) (CC BY-SA 4.0) and downloaded separately: `web/licenses.txt`, also under Account > About > Acknowledgements.

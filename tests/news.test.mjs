@@ -44,7 +44,7 @@ test('every page has one to four rows, each with an icon that exists', () => {
     assert.ok(NEWS.every((n, i) => !i || newer(NEWS[i - 1].version, n.version)), 'newest first')
 })
 
-test('1.4 has a line for the card in CHANGELOG.md', () => {
-    const notes = fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8').split(/^## /m).find(s => /^1\.4\s/.test(s))
-    assert.ok(shortLine(notes.replace(/^.*\n+/, '')))
+test('every version with a page has a line for the card in CHANGELOG.md', () => {
+    const sections = fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8').split(/^## /m)
+    for (const { version } of NEWS) assert.ok(shortLine(sections.find(s => s.split(/\s/, 1)[0] === version)?.replace(/^.*\n+/, '')), version)
 })

@@ -12,13 +12,13 @@
 // --disable-component-update: a new profile would otherwise download Edge's extras each time.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import net from 'node:net'; import os from 'node:os'
 import { spawn, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'
+import { answer } from './serve.mjs'
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms))
 const BASE = path.join(fs.realpathSync.native(os.tmpdir()), 'recto-tests'), OUT = process.env.OUT ?? BASE
 const LIMIT = 1000 * (process.env.LIMIT ?? 75)
 fs.mkdirSync(BASE, { recursive: true })
 const root = path.resolve(process.env.WEB ?? fileURLToPath(new URL('../web', import.meta.url)))
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.epub': 'application/epub+zip', '.svg': 'image/svg+xml' }
 
 export const attach = async url => {
     const ws = new WebSocket(url); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j })
@@ -116,11 +116,7 @@ export const browser = async ({ w = 414, h = 896, dpr = 2, dark = false, calm = 
     prof = path.join(BASE, `profile-${port}-${process.pid}-${Date.now()}`)
     fs.writeFileSync(note(port), prof)
     clean = false
-    srv = http.createServer((q, r) => {
-        let p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (p.endsWith(path.sep)) p += 'index.html'
-        if (!p.startsWith(root) || !fs.existsSync(p)) { r.writeHead(404); return r.end() }
-        r.writeHead(200, { 'Content-Type': types[path.extname(p)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' }); fs.createReadStream(p).pipe(r)
-    })
+    srv = http.createServer(answer(root))
     await new Promise(r => srv.listen(0, '127.0.0.1', r))
     edge = spawn(edgePath(), ['--headless=new', '--edge-skip-compat-layer-relaunch', '--remote-debugging-port=0', '--user-data-dir=' + prof, '--no-first-run', '--disable-component-update', 'about:blank'], { stdio: 'ignore' })
     let t

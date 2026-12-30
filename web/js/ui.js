@@ -100,8 +100,20 @@ export const closeTop = () => {
 export const closeAll = () => { for (const l of [...stack].reverse()) l.close(true) }
 export const anyOpen = () => stack.length > 0
 
-const push = layer => { stack.push(layer); return layer }
-const drop = layer => { const i = stack.indexOf(layer); if (i >= 0) stack.splice(i, 1) }
+const push = layer => { stack.push(layer); tellEdges(); return layer }
+const drop = layer => { const i = stack.indexOf(layer); if (i >= 0) { stack.splice(i, 1); tellEdges() } }
+/** A swipe from the edge of the screen turns the page of a book, but goes back as everywhere while something lies over it. */
+let covered = false, above = 0
+const tellEdges = () => {
+    const now = above > 0 || stack.some(l => !l.floating)
+    if (now !== covered) native?.setCovered(covered = now)
+}
+/** For something over the page that is none of these layers, as a picture in full. What it returns ends that. */
+export const coverPage = () => {
+    above++
+    tellEdges()
+    return () => { above--; tellEdges() }
+}
 
 /**
  * A swipe back starts as a touch, which has closed a menu by the time Android takes it for its gesture. That was the step
@@ -133,29 +145,12 @@ const swallowClick = lifted => {
 /* -------------------------------- menu -------------------------------- */
 
 /**
- * items: { icon, label, name (for screen readers), sub, action, checked, danger, off, hidden } | '-' |
- *        { heading } | { row: [items] } | { icon, label, items } opens those items in its place, under a row that leads back;
- *        with head that row is a title, with the item's own icon
- * roomy: the menus of the shelves, with a column of its own for the check mark.
- * middle: centred on its anchor; over it, if that is only a small button.
- * hidden: only for screen readers, and for the keyboard once it gets there.
+ * The glass of a menu with its rows, as they look: menu() makes them work, demo.js only shows them.
+ * live: [button, item] of every row on show; run hears a row chosen by keyboard or screen reader.
  */
-export const menu = ({ anchor, point, items, width = 250, morph = false, dark, cls = '', onclose, floating = false, roomy = false, middle = false }) => {
-    const byKey = document.activeElement?.matches?.(':focus-visible:not(input, textarea)') && document.activeElement
-    let r = anchor ? anchor.getBoundingClientRect() : { left: point.x, right: point.x, top: point.y, bottom: point.y, width: 0, height: 0 }
-    const onto = morph || (middle && r.height < 60)
-    if (onto && !morph) r = new DOMRect(r.left, r.top + r.height / 2 - 8, r.width, 16) // the dots, not the room around them
+export const menuCard = ({ width = 250, cls = '', roomy = false, run }) => {
     const panel = h('div.menu.glass' + (roomy ? '.roomy' : '') + (cls && '.' + cls), { role: 'menu', style: { width: width + 'px' } })
-    // a floating menu leaves the page behind it touchable (text selection)
-    const layer = h('div.layer' + (floating ? '.floating' : '') + (dark ? '.dark' : dark === false ? '.light' : ''), panel)
     const live = []
-    const run = it => {
-        if (it.off || self.closed) return
-        haptic()
-        if (it.items || it.back) return turnTo(it)
-        self.close()
-        it.action?.()
-    }
     let ticks = false
     const add = (it, into) => {
         if (!it) return
@@ -179,7 +174,7 @@ export const menu = ({ anchor, point, items, width = 250, morph = false, dark, c
         if (it.checked !== undefined) { b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', !!it.checked) }
         if (it.items) b.setAttribute('aria-haspopup', 'menu')
         if (it.back) b.setAttribute('aria-label', `Back from ${it.label}`)
-        b.addEventListener('click', e => { if (e.detail === 0) run(it) }) // keyboard, screen reader
+        b.addEventListener('click', e => { if (e.detail === 0) run?.(it) }) // keyboard, screen reader
         live.push([b, it])
         into.append(b)
     }
@@ -188,6 +183,39 @@ export const menu = ({ anchor, point, items, width = 250, morph = false, dark, c
         ticks = roomy && list.some(i => i?.checked !== undefined)
         panel.replaceChildren()
         for (const it of list) add(it, panel)
+    }
+    return { panel, live, show }
+}
+/** How a menu comes and goes: out of its button, or out of so small a size. */
+export const menuComes = (panel, size = .4, light = 0) => move(panel, [
+    { transform: `scale(${size})`, opacity: light },
+    { opacity: 1, offset: .25 },
+    { transform: 'none', opacity: 1 }], { spring: [.36, .78] })
+export const menuGoes = (panel, size = .6) => move(panel, [{ transform: getComputedStyle(panel).transform, opacity: 1 },
+    { transform: `scale(${size})`, opacity: 0 }], { duration: 170, easing: 'cubic-bezier(.4,0,.7,.6)' })
+
+/**
+ * items: { icon, label, name (for screen readers), sub, action, checked, danger, off, hidden } | '-' |
+ *        { heading } | { row: [items] } | { icon, label, items } opens those items in its place, under a row that leads back;
+ *        with head that row is a title, with the item's own icon
+ * roomy: the menus of the shelves, with a column of its own for the check mark.
+ * middle: centred on its anchor; over it, if that is only a small button.
+ * hidden: only for screen readers, and for the keyboard once it gets there.
+ */
+export const menu = ({ anchor, point, items, width = 250, morph = false, dark, cls = '', onclose, floating = false, roomy = false, middle = false }) => {
+    const byKey = document.activeElement?.matches?.(':focus-visible:not(input, textarea)') && document.activeElement
+    let r = anchor ? anchor.getBoundingClientRect() : { left: point.x, right: point.x, top: point.y, bottom: point.y, width: 0, height: 0 }
+    const onto = morph || (middle && r.height < 60)
+    if (onto && !morph) r = new DOMRect(r.left, r.top + r.height / 2 - 8, r.width, 16) // the dots, not the room around them
+    const { panel, live, show } = menuCard({ width, cls, roomy, run: it => run(it) })
+    // a floating menu leaves the page behind it touchable (text selection)
+    const layer = h('div.layer' + (floating ? '.floating' : '') + (dark ? '.dark' : dark === false ? '.light' : ''), panel)
+    const run = it => {
+        if (it.off || self.closed) return
+        haptic()
+        if (it.items || it.back) return turnTo(it)
+        self.close()
+        it.action?.()
     }
     show(items)
     root().append(layer)
@@ -213,10 +241,7 @@ export const menu = ({ anchor, point, items, width = 250, morph = false, dark, c
     const ox = Math.max(20, Math.min(pw - 20, (r.left + r.right) / 2 - x)), oy = up ? ph - (onto ? r.height / 2 : 0) : onto ? r.height / 2 : 0
     panel.style.transformOrigin = `${ox}px ${oy}px`
     if (morph) anchor.style.visibility = 'hidden'
-    move(panel, [
-        { transform: `scale(${onto ? Math.max(.18, r.width / pw) : .4})`, opacity: morph ? .4 : 0 },
-        { opacity: 1, offset: .25 },
-        { transform: 'none', opacity: 1 }], { spring: [.36, .78] })
+    menuComes(panel, onto ? Math.max(.18, r.width / pw) : .4, morph ? .4 : 0)
 
     /** The items of an item, in the same glass; the first row leads back. */
     const turnTo = it => {
@@ -283,7 +308,7 @@ export const menu = ({ anchor, point, items, width = 250, morph = false, dark, c
     layer.addEventListener('contextmenu', e => e.preventDefault())
 
     const self = push({
-        panel, el: layer,
+        panel, el: layer, floating,
         close(now) {
             if (self.closed) return
             self.closed = true
@@ -295,8 +320,7 @@ export const menu = ({ anchor, point, items, width = 250, morph = false, dark, c
             if (now) done()
             else {
                 if (morph) setTimeout(() => { anchor.style.visibility = '' }, 110)
-                settle(move(panel, [{ transform: getComputedStyle(panel).transform, opacity: 1 },
-                    { transform: `scale(${morph ? .25 : .6})`, opacity: 0 }], { duration: 170, easing: 'cubic-bezier(.4,0,.7,.6)' }), false).then(done)
+                settle(menuGoes(panel, morph ? .25 : .6), false).then(done)
             }
             onclose?.()
         },
@@ -378,24 +402,40 @@ export const ask = ({ anchor, title, text, actions }) => {
 
 /* -------------------------------- sheet ------------------------------- */
 
-/** size: 'auto' (floating card) | 'large' | 'full' (a whole page); times: { rise, fall, calm } in milliseconds, for a page
+/** A sheet as it looks: sheet() makes it work, demo.js only shows it. */
+export const sheetCard = ({ title, body, size = 'auto', cls = '', left, right, header }) => {
+    const bar = h('div.bar', h('div.side', left), h('div.title', title ?? ''), h('div.side.end', right))
+    const scroller = h('div.body', body)
+    return { bar, scroller, panel: h('div.sheet.' + size + (cls && '.' + cls), { role: 'dialog', 'aria-label': title ?? '' }, bar, header, scroller) }
+}
+/** So much of a sheet of size 'half' is to be seen while it rests, on a screen of this height. */
+export const halfOf = height => Math.max(height * .52, 300)
+
+/** size: 'auto' (floating card) | 'large' | 'half' (rests over the lower half until it is pulled up) | 'full' (a whole page); times: { rise, fall, calm } in milliseconds, for a page
  *  onclose hears whether it was swept away, as by a book that opens, and not closed by the reader
+ *  aside: for 'half', gives the side ('left', 'right') it stands at instead, or null; asked again when the window changes
  *  grow: gives the button it grows out of and shrinks back into; back(), set on what it returns: may take a step back instead of closing */
-export const sheet = ({ title, body, size = 'auto', cls = '', dark, left, right, header, scrim = true, times, grow, onclose, onopen }) => {
+export const sheet = ({ title, body, size = 'auto', cls = '', dark, left, right, header, scrim = true, times, grow, aside, onclose, onopen }) => {
     const full = size === 'full', soft = (full || !!grow) && calm.matches
     if (grow) times = { rise: 350, fall: 250, calm: 150 }
-    const bar = h('div.bar',
-        h('div.side', left ?? button('close', 'Close', () => self.close(), 'round.fill')),
-        h('div.title', title ?? ''),
-        h('div.side.end', right))
-    const scroller = h('div.body', body)
-    const panel = h('div.sheet.' + size + (cls && '.' + cls), { role: 'dialog', 'aria-label': title ?? '' }, bar, header, scroller)
+    const { panel, bar, scroller } = sheetCard({ title, body, size, cls, right, header, left: left ?? button('close', 'Close', () => self.close(), 'round.fill') })
     const shade = h('div.scrim' + (scrim ? '' : '.unseen'))
     const layer = h('div.layer' + (dark ? '.dark' : dark === false ? '.light' : ''), shade, panel)
     root().append(layer)
     const travel = () => panel.offsetHeight + (full ? 0 : 40)
-    let y = 0
-    const enter = [{ transform: `translateY(${travel()}px)` }, { transform: 'none' }], fade = [{ opacity: 0 }, { opacity: 1 }]
+    // where the panel is, and where it rests: 0 is all the way up
+    let y = 0, home = 0
+    const half = () => panel.classList.contains('aside') ? 0 : Math.max(0, panel.offsetHeight - halfOf(innerHeight))
+    const rest = to => { y = home = to; panel.style.transform = to ? `translateY(${to}px)` : ''; panel.classList.toggle('resting', to > 0) }
+    const seat = () => {
+        const side = aside?.(), up = self?.up && !panel.classList.contains('aside')
+        panel.classList.remove('aside', 'left', 'right')
+        if (side) panel.classList.add('aside', side)
+        rest(up ? 0 : half())
+    }
+    let self
+    if (size === 'half') seat()
+    const enter = [{ transform: `translateY(${travel()}px)` }, { transform: home ? `translateY(${home}px)` : 'none' }], fade = [{ opacity: 0 }, { opacity: 1 }]
     /** As small as the button, over it. */
     const small = () => {
         const r = grow?.()?.getBoundingClientRect()
@@ -409,15 +449,25 @@ export const sheet = ({ title, body, size = 'auto', cls = '', dark, left, right,
         : move(panel, enter, full ? { duration: times.rise, easing: 'cubic-bezier(.16,1,.3,1)' } : { spring: [.44, .92] }))
         .finished.then(a => { a.cancel(); panel.classList.remove('growing'); onopen?.() }).catch(() => {})
     move(shade, [{ opacity: 0 }, { opacity: 1 }], { duration: seed ? times.rise : 260, easing: 'ease-out' })
-    shade.addEventListener('pointerdown', e => { e.preventDefault(); swallowClick(); self.close() })
+    shade.addEventListener('pointerdown', e => {
+        e.preventDefault()
+        if (!self.back) { swallowClick(); return self.close() }
+        // with a step to take back inside, a swipe back must not close it all: only a finger that lifts again has tapped
+        const ends = ['pointerup', 'pointercancel'], end = ({ type }) => {
+            for (const t of ends) removeEventListener(t, end)
+            if (type === 'pointerup' && !self.closed) { swallowClick(true); self.close() }
+        }
+        for (const t of ends) addEventListener(t, end)
+    })
 
     // drag down to dismiss, from the bar or from content scrolled to its top
     let start = null
     const samples = []
     const set = v => {
+        v += home
         y = v < 0 ? full ? 0 : -Math.pow(-v, .7) : v
         panel.style.transform = `translateY(${y}px)`
-        shade.style.opacity = Math.max(0, 1 - Math.max(0, y) / travel())
+        shade.style.opacity = Math.max(0, 1 - Math.max(0, y - home) / (travel() - home))
         for (const a of shade.getAnimations()) a.cancel()
     }
     const begin = (cx, cy, target) => {
@@ -433,7 +483,7 @@ export const sheet = ({ title, body, size = 'auto', cls = '', dark, left, right,
         const dx = cx - start.cx, dy = cy - start.cy
         if (start.on === null) {
             if (Math.abs(dy) < 5 && Math.abs(dx) < 5) return
-            start.on = Math.abs(dy) > Math.abs(dx) && (start.bar || (dy > 0 && start.scrollers.every(s => s.scrollTop <= 0)))
+            start.on = Math.abs(dy) > Math.abs(dx) && (start.bar || home > 0 || (dy > 0 && start.scrollers.every(s => s.scrollTop <= 0)))
             if (start.on) { start.cy = cy; for (const a of panel.getAnimations()) a.cancel() }
         }
         if (!start.on) return
@@ -448,13 +498,28 @@ export const sheet = ({ title, body, size = 'auto', cls = '', dark, left, right,
         if (!s?.on) return
         const [t0, y0] = samples[0] ?? [0, 0], [t1, y1] = samples[samples.length - 1] ?? [1, 0]
         const v = (y1 - y0) / Math.max(1, t1 - t0) * 1000
+        if (size === 'half') { // to the nearest place it can rest at, seen from where the finger was going
+            const aim = y + v * (home ? .18 : .1), places = [0, half(), travel()]
+            const to = places.reduce((a, b) => Math.abs(b - aim) < Math.abs(a - aim) ? b : a)
+            return to === places[2] ? self.close() : slide(to)
+        }
         if (v > 550 || (y > panel.offsetHeight * .4 && v > -200)) return self.close()
+        slide(0)
+    }
+    const slide = to => {
         const from = y
-        y = 0
-        panel.style.transform = ''
+        rest(to)
         shade.style.opacity = ''
-        move(panel, [{ transform: `translateY(${from}px)` }, { transform: 'none' }], { spring: [.36, .86] })
+        move(panel, [{ transform: `translateY(${from}px)` }, { transform: to ? `translateY(${to}px)` : 'none' }], { spring: [.36, .86] })
             .finished.then(a => a.cancel()).catch(() => {})
+    }
+    const raise = () => { if (home > 0 && !self.closed) slide(0) }
+    const refit = () => { for (const a of panel.getAnimations()) a.cancel(); seat() }
+    if (size === 'half') {
+        // what a finger does by pulling, a wheel and the Tab key do as well
+        scroller.addEventListener('wheel', e => { if (e.deltaY > 0) raise() }, { passive: true })
+        panel.addEventListener('focusin', e => { if (e.target.matches(':focus-visible') && e.target.getBoundingClientRect().bottom > innerHeight) { raise(); layer.scrollTop = 0 } })
+        addEventListener('resize', refit)
     }
     panel.addEventListener('touchstart', e => { if (e.touches.length === 1) begin(e.touches[0].clientX, e.touches[0].clientY, e.target) }, { passive: true })
     panel.addEventListener('touchmove', e => drag(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false })
@@ -469,13 +534,18 @@ export const sheet = ({ title, body, size = 'auto', cls = '', dark, left, right,
         addEventListener('pointerup', up)
     })
 
-    const self = push({
+    self = push({
         panel, el: layer, bar, body: scroller, shade,
+        get up() { return !home },
+        /** Where it rests over the page, wherever a finger has moved it to. */
+        get place() { return new DOMRect(panel.offsetLeft, panel.offsetTop + half(), panel.offsetWidth, panel.offsetHeight) },
+        refit,
         setTitle: t => { $('.title', bar).textContent = t },
         close(now) {
             if (self.closed) return
             self.closed = true
             drop(self)
+            removeEventListener('resize', refit)
             layer.style.pointerEvents = 'none'
             if (document.activeElement && layer.contains(document.activeElement)) document.activeElement.blur()
             onclose?.(!!now)
@@ -652,6 +722,21 @@ export const segmented = (names, index, onpick, { label, quiet } = {}) => {
         el.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-selected', j === i))
     }
     return el
+}
+
+/** The menu of pickRow(): [id, name] of each, the chosen one with a check mark, and a line below them. */
+export const pickMenu = (list, chosen, pick, note) => ({ roomy: true, width: 262, items: [
+    ...list.map(([id, name]) => ({ label: name, checked: id === chosen, action: () => pick(id) })),
+    ...note ? ['-', { el: h('p.menu-note', note) }] : []] })
+/** One of a few, in a menu at the end of the row. note: a line below them. */
+export const pickRow = (label, list, chosen, pick, note) => {
+    const said = h('em'), end = h('span.pick-end', said, iconEl('down'))
+    const show = () => { said.textContent = list.find(([id]) => id === chosen())[1] }
+    show()
+    return h('button.set-row', { type: 'button', 'aria-haspopup': 'menu', onclick: () => {
+        haptic()
+        menu({ anchor: end, ...pickMenu(list, chosen(), id => { pick(id); show() }, note) })
+    } }, h('span', label), end)
 }
 
 /** Buttons, one of them chosen: all is id -> button. With a keyboard they are one stop, and the arrows choose. */

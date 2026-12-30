@@ -7,7 +7,7 @@ import { search } from './engine/search.js'
 import { searches } from './searches.js'
 import { timeOf } from './contents.js'
 import { mostlyRight } from './direction.js'
-import { $, h, icon, iconEl, button, menu, sheet, dialog, toast, slider, toggle, segmented, haptic, native, move } from './ui.js'
+import { $, h, icon, iconEl, button, menu, sheet, dialog, toast, slider, toggle, segmented, haptic, native, move, coverPage } from './ui.js'
 
 /* -------------------------------- notes ------------------------------- */
 
@@ -314,6 +314,7 @@ export const imageViewer = ({ src, rect: from, invert, paper, dark }) => {
     const el = h('div.viewer' + (dark ? '.dark' : '.light'), back, img, close)
     back.style.background = paper
     $('#layers').append(el)
+    const uncover = coverPage()
     const W = innerWidth, H = innerHeight
     const ratio = from.width / Math.max(1, from.height)
     const w = Math.min(W, H * .92 * ratio), hh = w / ratio
@@ -338,6 +339,7 @@ export const imageViewer = ({ src, rect: from, invert, paper, dark }) => {
     const hide = () => {
         if (done) return
         done = true
+        uncover()
         const now = getComputedStyle(img).transform
         close.remove()
         move(back, [{ opacity: getComputedStyle(back).opacity }, { opacity: 0 }], { duration: 230 })
@@ -378,7 +380,8 @@ export const imageViewer = ({ src, rect: from, invert, paper, dark }) => {
     const up = e => {
         if (!pts.delete(e.pointerId)) return
         if (pts.size) return start()
-        if (!g.moved) {
+        const taken = e.type === 'pointercancel' // by Android, for a swipe back: no tap, and the step back is still to come
+        if (!g.moved && !taken) {
             const now = Date.now()
             if (now - tapT < 300) {
                 tapT = 0
@@ -391,7 +394,7 @@ export const imageViewer = ({ src, rect: from, invert, paper, dark }) => {
             }
             return
         }
-        if (k <= 1 && Math.abs(y) > 90) return hide()
+        if (k <= 1 && Math.abs(y) > 90 && !taken) return hide()
         if (k < 1) k = 1
         back.style.opacity = 1
         bound()

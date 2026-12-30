@@ -2,7 +2,7 @@
 // Where books, covers and reading data live.
 //   Android app: real files, through the Native bridge
 //   Browser:     IndexedDB, falling back to memory in private windows
-import { stamp, lookAt, merge, keepGoal, dayOf } from './sync/state.js'
+import { stamp, lookAt, merge, keepGoal, dayOf, noted } from './sync/state.js'
 
 const native = globalThis.Native
 export const isApp = !!native
@@ -17,6 +17,8 @@ const DEFAULTS = {
         size: 3, theme: 'original', appearance: 'auto', turn: 'curl', custom: {},
         brightness: null, bothMargins: false, volumeKeys: false, hyphenate: true, keepAwake: true, askedBrightness: false,
         vibration: 'medium', goalNote: false, colour: 'blue', widgetPercent: true, widgetBackground: 'pure',
+        topBar: 'phone', readingBar: 'none', batteryPercent: true,
+        freeBooks: null, freeLanguages: null, freeLanguage: null, // null until the reader chooses, see discover.js
         sort: 'recent', sorts: {}, view: 'grid', guideDim: 'medium', lastColor: 'yellow',
     },
     goals: { daily: 5, yearly: 3, on: true },
@@ -28,6 +30,8 @@ const DEFAULTS = {
 class Files {
     async read() { return native.read('library.json') || null }
     write(json) { native.write('library.json', json) }
+    /** Only the first one: after it Recto has begun a new library. */
+    async keepUnreadable(json) { if (!native.read('library-unreadable.json')) native.write('library-unreadable.json', json) }
     // the reader's name and pictures: not synced, and not in the phone's backup
     async readMe() { return native.read('me.json') || null }
     writeMe(json) { native.write('me.json', json) }
@@ -110,6 +114,7 @@ class Database {
         return this.get('kv', 'library')
     }
     write(json) { this.put('kv', 'library', json) }
+    async keepUnreadable(json) { if (!await this.get('kv', 'library-unreadable')) await this.put('kv', 'library-unreadable', json) }
     readMe() { return this.get('kv', 'me') }
     writeMe(json) { this.put('kv', 'me', json) }
     readSearches() { return this.get('kv', 'searches') }
@@ -193,8 +198,9 @@ export const flushLast = () => {
 export const save = () => { timer ||= setTimeout(flush, 350) }
 
 export const load = async () => {
+    let json
     try {
-        const json = await files.read()
+        json = await files.read()
         if (json) {
             found = true
             const saved = JSON.parse(json)
@@ -208,12 +214,15 @@ export const load = async () => {
             keepGoal(db) // from before 1.4, which began to remember the goal of each day
             look = lookAt(db)
         }
-    } catch (e) { console.warn('library could not be read', e) }
+    } catch (e) {
+        console.warn('library could not be read', e)
+        if (json) await files.keepUnreadable(json) // the next save writes over it
+    }
     if (!isApp) try {
         const last = JSON.parse(localStorage.getItem('recto-last')), b = db.books[last?.id]
-        if (b && last.opened > b.opened) {
-            Object.assign(b, last)
+        if (b && noted(b, last)) {
             db.open = b.id
+            look = lookAt(db) // it has its date
         }
         localStorage.removeItem('recto-last')
     } catch { /* nothing noted */ }

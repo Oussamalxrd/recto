@@ -9,6 +9,7 @@ import { face } from './picture.js'
 import { yearOf } from './finished.js'
 import { hues } from './colour.js'
 import { spineRight } from './direction.js'
+import { freeRows } from './discover.js'
 import { coverEl, openable, dots, meta, cloud, percent, reading, previous, byRecent, emptyShelf, openCollection } from './library.js'
 import { $, h, fill, icon, iconEl, native, haptic, popover, wheel, calm, glide, anyOpen } from './ui.js'
 
@@ -79,7 +80,7 @@ export const drawHome = () => {
     const root = $('#home')
     const all = books(), now = reading().slice(0, 3)
     const fresh = now.length ? [] : all.filter(b => !b.opened).sort((a, b) => b.added - a.added).slice(0, 3)
-    const goals = db.goals.on && all.length
+    const goals = db.goals.on && all.length, [days, ofYear] = goals ? goalSections(now[0] ?? fresh[0]) : []
     const at = new Map([...root.querySelectorAll('.strip-row')].map(r => [r.dataset.row, r.scrollLeft]))
     fill(root,
         h('section.band',
@@ -92,7 +93,7 @@ export const drawHome = () => {
         band('want', heading('Want to Read', 'Books you would like to read next.', () => openCollection('want')), all.filter(b => b.want).sort(byRecent),
             b => h('div.cell', openable(b), meta(b))),
         band('previous', heading('Previous', null, () => openCollection('previous')), previous(), b => card(b, '.plain')),
-        goals ? goalSections(now[0] ?? fresh[0]) : null)
+        days, freeRows(), ofYear)
     for (const r of root.querySelectorAll('.strip-row')) r.scrollLeft = at.get(r.dataset.row) ?? 0
     redrawGoal()
     app.edge(root)

@@ -8,6 +8,7 @@ import { me } from './me.js'
 import { face, pictureMenu } from './picture.js'
 import { settingsPage, aboutPage } from './settings.js'
 import { updatesRow } from './update.js'
+import { trial, off } from './trial.js'
 
 let app
 export const bindAccount = a => { app = a }
@@ -50,6 +51,7 @@ export const signIn = async () => {
         return true
     } catch (e) {
         if (e.kind === 'cancelled') { if (e.message === 'scope') toast('Recto needs the Google Drive permission to sync') }
+        else if (trial && ['offline', 'setup'].includes(e.kind)) toast('Sign-in is off in Recto Test')
         else if (e.kind === 'offline') toast('No connection to Google')
         else dialog({ title: 'Google sign-in didn’t work', actions: [{ label: 'OK' }],
             message: e.kind === 'setup' ? 'This copy of Recto isn’t registered with Google.' : e.message || 'Try again in a moment.' })
@@ -106,8 +108,9 @@ const front = (go, again) => {
                     : h('button.names', { type: 'button', onclick: rename }, h('b' + (typed ? '' : '.unset'), { dir: 'auto' }, typed || 'Add Your Name'), h('small', 'Only on this device'))),
             on || !available ? null : h('button.set-row.sign-in', { type: 'button', onclick: press }, h('span', 'Sign in with Google', h('small', 'Your books, places and notes on all your devices')))),
         on || !available ? null : h('p.hint', 'Everything is kept in a “Recto” folder in your own Google Drive. Recto can only see the files it put there itself.'),
-        on || native ? h('div.card', on ? syncRow(go) : null, updatesRow()) : null,
-        h('div.card', row('gear', 'Settings', () => go('Settings', () => settingsPage(() => app.refresh()))), row('info', 'About', () => go('About', aboutPage))),
+        on || native ? h('div.card', on ? syncRow(go) : off ? h('div.set-row', iconEl('sync'), h('span', 'Sign-in and Sync'), h('em', 'Off')) : null, updatesRow()) : null,
+        off ? h('p.hint', 'This is Recto Test, for trying out what comes next. Sign-in, sync and updates are switched off in it. Your books here stay in this app, and your real Recto isn’t touched.') : null,
+        h('div.card', row('gear', 'Settings', () => go('Settings', () => settingsPage(() => app.refresh(), go))), row('info', 'About', () => go('About', aboutPage))),
         on ? h('div.card', h('button.set-row', { type: 'button', onclick: async () => {
             if (!await confirm('Sign out?', 'Books on this device stay. Books that are only in Google Drive leave the shelf until you sign in again.', 'Sign Out')) return
             toast('Signing out…')

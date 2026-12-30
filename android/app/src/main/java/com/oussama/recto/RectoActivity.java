@@ -3,13 +3,14 @@ package com.oussama.recto;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.SearchManager;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.IntentSender;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -20,6 +21,7 @@ import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.media.AudioAttributes;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -31,9 +33,11 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.text.format.DateFormat;
 import android.util.Base64;
 import android.util.Log;
 import android.view.Display;
+import android.view.DisplayCutout;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.View;
@@ -59,6 +63,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -68,6 +73,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -99,7 +105,8 @@ public class RectoActivity extends Activity {
     private WebView web;
     private File books, covers, inbox;
     private SharedPreferences prefs;
-    private boolean ready, reading, barsVisible = true, barsNight, volumeKeys;
+    private boolean ready, reading, covered, barsVisible = true, barsNight, volumeKeys;
+    private boolean ownBar, wantsStatus, watching, resumed;
     private volatile String insets = "0,0,0,0";
     private int imeBottom;
     private final List<String> waiting = new ArrayList<>();
@@ -108,6 +115,7 @@ public class RectoActivity extends Activity {
     private Drive drive;
     private GoalNote goal;
     private Photo photo;
+    private java.util.function.Consumer<JSONObject> dictionaries, free;
 
     // ------------------------------------------------------------ life cycle
 
@@ -146,9 +154,19 @@ public class RectoActivity extends Activity {
         createWebView(!bringsFiles(by) && (old || !Widget.GOAL.equals(by.getAction())));
         barsNight = isNight();
         styleBars();
+        ownBar = Build.VERSION.SDK_INT >= 30 && prefs.getBoolean("ownBar", false); // before the page can say so, or the phone's bar would show first
+        if (ownBar) placeBars();
         io.execute(this::sweepInbox);
         io.execute(() -> AppIcon.mend(getApplicationContext()));
         Updater.of(this).listen(now -> js("recto.update(" + now + ")"));
+        dictionaries = said -> main.post(() -> { // the end of a download has to arrive, also in a page that is still starting
+            if (ready || said.has("kind")) call("recto.dictionary(" + said + ")");
+        });
+        Dictionaries.of(this).listen(dictionaries);
+        free = said -> main.post(() -> { // what has come is in freeBooks() too, for a page that starts only now
+            if (ready) call("recto.free(" + said + ")");
+        });
+        for (BookSource s : BookSource.all(this)) s.listen(free);
         drive = new Drive(this, books, covers, new Drive.Page() {
             @Override public void reply(int call, int status, String text) { js("recto.drive.reply(" + call + "," + status + "," + JSONObject.quote(text) + ")"); }
             @Override public void progress(int call, double done) { js("recto.drive.progress(" + call + "," + done + ")"); }
@@ -186,6 +204,8 @@ public class RectoActivity extends Activity {
         super.onPause();
         if (ready) web.evaluateJavascript("recto.pause()", null); // the place in the book is safe even if the app is swiped away
         web.onPause();
+        resumed = false;
+        watchStatus(false);
         goal.onPause();
         getContentResolver().unregisterContentObserver(brightnessWatch);
         getSystemService(DisplayManager.class).unregisterDisplayListener(displayWatch);
@@ -196,7 +216,9 @@ public class RectoActivity extends Activity {
         super.onResume();
         web.onResume();
         visiting = false;
-        if (reading) hideBars(!barsVisible);
+        if (reading || ownBar) placeBars();
+        resumed = true;
+        watchStatus(wantsStatus);
         askForRate();
         getSystemService(DisplayManager.class).registerDisplayListener(displayWatch, main);
         getContentResolver().registerContentObserver(Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS), false, brightnessWatch);
@@ -231,6 +253,8 @@ public class RectoActivity extends Activity {
     @Override
     protected void onDestroy() {
         Updater.of(this).listen(null);
+        Dictionaries.of(this).forget(dictionaries);
+        for (BookSource s : BookSource.all(this)) s.forget(free);
         drive.close();
         io.shutdown();
         root.removeView(web);
@@ -245,6 +269,7 @@ public class RectoActivity extends Activity {
         web.getSettings().setTextZoom(100);
         askForRate();
         js("recto.night(" + isNight() + ")");
+        tellStatus();
     }
 
     @Override
@@ -276,7 +301,7 @@ public class RectoActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setBlockNetworkLoads(true); // only Updater, Drive and Photo talk to the network, never a book
+        s.setBlockNetworkLoads(true); // only Updater, Drive, Photo, Dictionaries and the kinds of BookSource talk to the network, never a book
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setTextZoom(100);
@@ -341,6 +366,11 @@ public class RectoActivity extends Activity {
                 if (path.startsWith("/book/")) return file(new File(books, name(path)), "application/epub+zip");
                 if (path.startsWith("/cover/")) return file(new File(covers, name(path)), "image/webp");
                 if (path.startsWith("/inbox/")) return file(new File(inbox, name(path)), "application/epub+zip");
+                if (path.startsWith("/free/")) return file(BookSource.cover(RectoActivity.this, name(path)), path.endsWith(".svg") ? "image/svg+xml" : "image/jpeg");
+                if (path.startsWith("/dictionary/")) {
+                    byte[] piece = Dictionaries.of(RectoActivity.this).piece(name(path), u.getQueryParameter("from"), u.getQueryParameter("length"));
+                    return respond("application/octet-stream", new ByteArrayInputStream(piece), piece.length);
+                }
                 if (path.equals("/")) path = "/index.html";
                 return respond(type(path), getAssets().open("web" + path), -1);
             } catch (IOException e) {
@@ -364,6 +394,7 @@ public class RectoActivity extends Activity {
             root.removeView(view);
             view.destroy();
             ready = false;
+            covered = false;
             leaveReading();
             createWebView(!detail.didCrash()); // a page that crashes is not opened again by itself
             return true;
@@ -441,6 +472,18 @@ public class RectoActivity extends Activity {
         }
         String now = top / d + "," + bottom / d + "," + left / d + "," + right / d;
         if (!now.equals(insets)) { insets = now; js("recto.insets(" + now + ")"); }
+        if (Build.VERSION.SDK_INT >= 30) {
+            phoneBar = in.isVisible(WindowInsets.Type.statusBars());
+            // pulled down by the reader: for a moment, as over the page of a book
+            main.removeCallbacks(hideAgain);
+            if (phoneBar && ownBar) main.postDelayed(hideAgain, 4000);
+        }
+        DisplayCutout cut = in.getDisplayCutout();
+        JSONArray all = new JSONArray();
+        if (cut != null) for (Rect r : cut.getBoundingRects())
+            if (!r.isEmpty()) all.put(new JSONArray(Arrays.asList(r.left / d, r.top / d, r.right / d, r.bottom / d)));
+        holes = all;
+        tellStatus();
         if (ime != imeBottom) { imeBottom = ime; js("recto.keyboard(" + ime / d + ")"); }
     }
 
@@ -457,35 +500,96 @@ public class RectoActivity extends Activity {
         }
     }
 
+    /**
+     * Over the page of a book all bars are hidden, until its controls come. The upper one is hidden everywhere if Recto draws a
+     * clock and battery of its own (topbar.js); the lower one with the line for gestures stays.
+     * Over the page, bars that come for a moment take the first swipe from the edge for themselves, and only the second goes
+     * back. Everywhere else one has to be enough, so there the bars have Android's usual behaviour: they stay when the reader
+     * pulls them down, and hideAgain takes the upper one away.
+     */
     @SuppressWarnings("deprecation")
-    private void hideBars(boolean hide) {
+    private void placeBars() {
+        boolean page = reading && !barsVisible;
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController c = getWindow().getInsetsController();
             if (c == null) return;
-            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            if (hide) c.hide(WindowInsets.Type.systemBars());
-            else c.show(WindowInsets.Type.systemBars());
+            c.setSystemBarsBehavior(covered || (ownBar && !page) ? WindowInsetsController.BEHAVIOR_DEFAULT : WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            int all = WindowInsets.Type.systemBars(), upper = WindowInsets.Type.statusBars();
+            if (page) c.hide(all);
+            else if (ownBar) { c.show(all & ~upper); c.hide(upper); }
+            else c.show(all);
         } else {
             View v = getWindow().getDecorView();
-            int mask = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
-            v.setSystemUiVisibility(hide ? v.getSystemUiVisibility() | mask : v.getSystemUiVisibility() & ~mask);
+            int bars = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+            int now = v.getSystemUiVisibility() & ~(bars | View.SYSTEM_UI_FLAG_IMMERSIVE | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            v.setSystemUiVisibility(page ? now | bars | (covered ? View.SYSTEM_UI_FLAG_IMMERSIVE : View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY) : now);
         }
+    }
+    private final Runnable hideAgain = () -> { if (ownBar) placeBars(); };
+
+    // What Recto's own clock and battery show. Android is only listened to while Recto is on the screen and shows one of them.
+    private volatile JSONArray holes = new JSONArray(); // the cameras in the screen, in CSS pixels
+    private volatile boolean phoneBar = true;
+    private String told = "";
+    private final BroadcastReceiver statusWatch = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { tellStatus(); }
+    };
+
+    private void watchStatus(boolean on) {
+        if (on != watching) {
+            watching = on;
+            if (on) {
+                IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK); // once a minute
+                for (String a : new String[] { Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_BATTERY_CHANGED }) f.addAction(a);
+                registerReceiver(statusWatch, f);
+            } else unregisterReceiver(statusWatch);
+        }
+        if (on) tellStatus();
+    }
+
+    private void tellStatus() {
+        if (!ready || !wantsStatus) return;
+        String now = status();
+        if (now.equals(told)) return; // the battery also reports its warmth
+        told = now;
+        js("recto.status(" + now + ")");
+    }
+
+    /** As the phone's own sign: on the cable, and it takes the power. Many phones stop at 80 or 85 % to spare the battery. */
+    private static boolean charges(Intent b) {
+        int does = b.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
+        return b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0 && (does == BatteryManager.BATTERY_STATUS_CHARGING || does == BatteryManager.BATTERY_STATUS_FULL);
+    }
+
+    private String status() {
+        try {
+            LocalTime t = LocalTime.now();
+            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); // the last word on it, kept by Android
+            int level = b == null ? -1 : b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = b == null ? 0 : b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            boolean known = level >= 0 && scale > 0 && b.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true);
+            return new JSONObject().put("hour", t.getHour()).put("minute", t.getMinute()).put("h24", DateFormat.is24HourFormat(this))
+                    .put("level", known ? Math.round(100f * level / scale) : JSONObject.NULL)
+                    .put("charging", known && charges(b))
+                    // in a split screen or a window the phone keeps its bar, whatever Recto wants
+                    .put("bar", phoneBar || isInMultiWindowMode()).put("own", Build.VERSION.SDK_INT >= 30).put("holes", holes).toString();
+        } catch (JSONException never) { throw new IllegalStateException(never); }
     }
 
     /**
      * With the bars hidden, a swipe that starts at the very edge turns the page
      * instead of going back. Android honours this for the full height only then.
+     * With a panel over the page it goes back, as everywhere.
      */
     private void claimEdges() {
         int w = root.getWidth(), h = root.getHeight(), e = Math.round(48 * getResources().getDisplayMetrics().density);
-        root.setSystemGestureExclusionRects(reading && !barsVisible
+        root.setSystemGestureExclusionRects(reading && !covered && !barsVisible
                 ? Arrays.asList(new Rect(0, 0, e, h), new Rect(w - e, 0, w, h)) : Collections.emptyList());
     }
 
     private void leaveReading() {
         reading = false;
         barsVisible = true;
-        hideBars(false);
+        placeBars();
         askForRate();
         claimEdges();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -650,7 +754,7 @@ public class RectoActivity extends Activity {
     @SuppressWarnings("unused")
     private class Bridge {
         private File doc(String name) throws IOException {
-            if (!name.matches("(library|me|searches|layout-[0-9a-f]+)\\.json")) throw new IOException("bad name");
+            if (!name.matches("(library|library-unreadable|me|searches|layout-[0-9a-f]+)\\.json")) throw new IOException("bad name");
             return new File(getFilesDir(), name);
         }
 
@@ -720,9 +824,11 @@ public class RectoActivity extends Activity {
         public void ready(boolean volume) {
             main.post(() -> {
                 ready = true;
+                told = "";
                 volumeKeys = volume;
                 root.invalidate();
                 web.evaluateJavascript("recto.insets(" + insets + ")", null);
+                tellStatus();
                 for (String call : waiting) web.evaluateJavascript(call, null);
                 waiting.clear();
             });
@@ -753,7 +859,7 @@ public class RectoActivity extends Activity {
                 if (!on) { leaveReading(); return; }
                 reading = true;
                 barsVisible = false;
-                hideBars(true);
+                placeBars();
                 askForRate();
                 claimEdges();
             });
@@ -761,8 +867,31 @@ public class RectoActivity extends Activity {
 
         @JavascriptInterface
         public void setBars(boolean visible) {
-            main.post(() -> { if (reading) { barsVisible = visible; hideBars(!visible); claimEdges(); } });
+            main.post(() -> { if (reading) { barsVisible = visible; placeBars(); claimEdges(); } });
         }
+
+        /** A panel, a menu or a question lies over the page. */
+        @JavascriptInterface
+        public void setCovered(boolean on) { main.post(() -> { covered = on; if (reading) placeBars(); claimEdges(); }); }
+
+        /** own: the phone's bar gives way to Recto's clock and battery. watch: one of them shows, there or in the margin of a book. */
+        @JavascriptInterface
+        public void topBar(boolean own, boolean watch) {
+            main.post(() -> {
+                boolean hide = own && Build.VERSION.SDK_INT >= 30;
+                if (hide != ownBar) {
+                    ownBar = hide;
+                    prefs.edit().putBoolean("ownBar", hide).apply();
+                    placeBars();
+                }
+                wantsStatus = watch;
+                told = "";
+                watchStatus(watch && resumed);
+            });
+        }
+        /** JSON, as sent to recto.status(). */
+        @JavascriptInterface
+        public String status() { return RectoActivity.this.status(); }
 
         @JavascriptInterface
         public void barStyle(boolean night) { main.post(() -> { barsNight = night; styleBars(); }); }
@@ -801,6 +930,10 @@ public class RectoActivity extends Activity {
             new File(books, name(id + ".epub")).delete();
             new File(getFilesDir(), name("layout-" + id + ".json")).delete();
         }
+
+        /** Empty in Recto itself. Recto Test says "pretend" if it knows a pretend server, else "off": then it goes nowhere but to the sources of free books. */
+        @JavascriptInterface
+        public String trial() { return !BuildConfig.TRIAL ? "" : Drive.pretends(RectoActivity.this) ? "pretend" : "off"; }
 
         /** JSON, as sent to recto.update(). */
         @JavascriptInterface
@@ -968,18 +1101,50 @@ public class RectoActivity extends Activity {
         @JavascriptInterface
         public void openURL(String url) { main.post(() -> open(url)); }
 
-        /** Dictionary or translator, whichever app the phone has for it. */
+        /** Whichever app the phone has for it. */
         @JavascriptInterface
-        public void lookUp(String kind, String text) {
-            boolean translate = "translate".equals(kind);
+        public void translate(String text) {
             main.post(() -> {
-                Intent i = new Intent(translate ? Intent.ACTION_TRANSLATE : Intent.ACTION_DEFINE).putExtra(Intent.EXTRA_TEXT, text);
-                if (start(i)) return;
-                String q = Uri.encode(text);
-                if (translate) open("https://translate.google.com/?sl=auto&text=" + q + "&op=translate");
-                else if (!start(new Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, "define " + text)))
-                    open("https://www.google.com/search?q=define+" + q);
+                if (!start(new Intent(Intent.ACTION_TRANSLATE).putExtra(Intent.EXTRA_TEXT, text)))
+                    open("https://translate.google.com/?sl=auto&text=" + Uri.encode(text) + "&op=translate");
             });
         }
+
+        // The dictionaries of Look Up. What becomes of a download is told through recto.dictionary().
+        @JavascriptInterface
+        public String dictionaries() { return Dictionaries.of(RectoActivity.this).have().toString(); }
+        @JavascriptInterface
+        public String dictionariesComing() { return Dictionaries.of(RectoActivity.this).coming().toString(); }
+        @JavascriptInterface
+        public void getDictionary(String code, int version, double size, String sha256) { Dictionaries.of(RectoActivity.this).get(code, version, (long) size, sha256); }
+        @JavascriptInterface
+        public void stopDictionary(String code) { Dictionaries.of(RectoActivity.this).stop(code); }
+        @JavascriptInterface
+        public void removeDictionary(String code) { Dictionaries.of(RectoActivity.this).remove(code); }
+
+        // Free books. What becomes of them is told through recto.free(). n: the key of a book in freelist.js, which says whose it is.
+        @JavascriptInterface
+        public String freeBooks() throws JSONException {
+            JSONArray coming = new JSONArray();
+            JSONObject here = new JSONObject();
+            for (BookSource s : BookSource.all(RectoActivity.this)) s.state(coming, here);
+            return new JSONObject().put("coming", coming).put("here", here).toString();
+        }
+        @JavascriptInterface
+        public void getFree(String n) { BookSource.of(RectoActivity.this, n).get(n); }
+        /** The same address in a window, where the reader can pass a check. */
+        @JavascriptInterface
+        public void askFree(String n) {
+            BookSource.of(RectoActivity.this, n); // or it throws
+            main.post(() -> startActivity(new Intent(RectoActivity.this, SourcePage.class).putExtra("n", n).putExtra("ownBar", ownBar)));
+        }
+        @JavascriptInterface
+        public void stopFree(String n) { BookSource.of(RectoActivity.this, n).stop(n); }
+        @JavascriptInterface
+        public void tookFree(String n) { BookSource.of(RectoActivity.this, n).taken(n); }
+        @JavascriptInterface
+        public String freeCovers() { return BookSource.covers(RectoActivity.this).toString(); }
+        @JavascriptInterface
+        public void freeCover(String n, String version) throws IOException { BookSource.of(RectoActivity.this, n).fetchCover(n, version); }
     }
 }

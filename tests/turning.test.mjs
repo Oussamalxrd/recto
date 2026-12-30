@@ -2,6 +2,7 @@
 // Going back a page has to feel like going on: the same time to rest, the same swipe, no creeping, no jump.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { curlShape } from '../web/js/engine/curl.js'
 import { curlGrip, curlWay, farEnough, follow, levelling, rollOf, slideWay, SLIDE_NEED } from '../web/js/engine/motion.js'
 
@@ -88,4 +89,10 @@ test('the same short or slow swipe turns the page in both directions', () => {
             assert.equal(farEnough(1, W * (1 - went), W, need), !farEnough(-1, W * went, W, need), `${name} ${went}`)
     assert.equal(curlGrip(1, W, false).need, curlGrip(-1, W, false).need)
     assert.equal(curlGrip(1, W, true).need, curlGrip(-1, W, true).need)
+})
+
+test('reader.js calls the pages and Scroll alike: the second argument of goTo() is options in both', () => {
+    // once Scroll took it for a word it had to find, and a new way of turning went to the start of the book
+    const code = n => fs.readFileSync(new URL(`../web/js/engine/${n}.js`, import.meta.url), 'utf8')
+    for (const n of ['pager', 'flow']) assert.match(code(n), /async goTo\(target, \{[^)]*\} = \{\}\)/, n)
 })

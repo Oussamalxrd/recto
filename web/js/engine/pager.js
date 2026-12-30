@@ -240,8 +240,8 @@ export class Pager extends EventTarget {
         this.#surroundSoon()
     }
 
-    /** Re-lays out everything around the same text position. */
-    async restyle(anchor) {
+    /** Re-lays out everything around the same text position; word: a place { s, o } that has to be on the page shown then. */
+    async restyle(anchor, word) {
         this.#landAll()
         this.#epoch++
         const { s } = this.loc
@@ -256,7 +256,7 @@ export class Pager extends EventTarget {
         await v.apply(this.m, this.style)
         if (job !== this.restyling || this.dead) return
         this.onview?.(v)
-        const k = Math.min(v.pages - 1, v.pageOfOffset(anchor))
+        const k = Math.min(v.pages - 1, v.pageOfOffset(word?.s === s ? word.o : anchor))
         v.left = 0
         this.loc = { s, k }
         this.live = { s, k }

@@ -23,4 +23,11 @@
         <item name="android:colorAccent">#0A7AFF</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
+    <!-- a window over the pages, SourcePage.java -->
+    <style name="Window" parent="App">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+    </style>
 </resources>

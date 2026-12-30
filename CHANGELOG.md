@@ -2,6 +2,20 @@
 
 The section of a version becomes its release notes, which the app shows with the update. Its first line, if it has 30 characters or fewer, also stands on the card on Home.
 
+## 1.5
+
+Look Up and free books
+
+- Look Up has its own dictionaries: English, French, German, Spanish and Arabic. Hold a word and tap Look Up, and its meaning opens over the page. The Arabic one explains in English.
+- You download only the languages you want, 6 to 38 MB each. After that, Look Up works without the internet. They are under Settings, Dictionaries.
+- It knows the forms of a word: “went” leads to “go”. In Arabic it also finds words without vowel signs, and shows what else a word could be.
+- The new Discover tab has nearly 500 free books in the same five languages, from Project Gutenberg, Standard Ebooks and Hindawi. Each comes straight from its source when you tap Get. In a browser, Get opens the book’s page there.
+- Home shows two rows of free books a day. In Settings you choose their languages, or turn them off.
+- Top Bar in Settings: only the time and the battery at the top of the screen, one of them, or nothing. A short swipe down shows the phone’s bar. While Reading puts them small beside the title of your book. Battery Percentage shows the number in the battery or only the icon.
+- What’s New has a Show Me button where there is something to find. You can see it again under Account, About, What’s New.
+- Going back from a panel or a picture over a book now takes one swipe from the edge, not two.
+- Recto keeps your page more reliably, also when you sync between devices.
+
 ## 1.4.1
 
 Same Recto, new licence

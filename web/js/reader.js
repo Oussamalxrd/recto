@@ -12,17 +12,22 @@ import { db, save, files, today } from './store.js'
 import { system } from './system.js'
 import { $, h, icon, iconEl, button, menu, sheet, dialog, toast, slider, haptic, native, move, copyText, closeTop, anyOpen, calm } from './ui.js'
 import { contentsSheet } from './contents.js'
-import { keyOf } from './sync/state.js'
+import { lookUpSheet } from './lookup.js'
+import { passageMenu, ROOM } from './passagemenu.js'
+import { keyOf, spot, overtaken } from './sync/state.js'
 import { searchSheet, themesSheet, noteSheet, footnoteSheet, imageViewer, finishedSheet } from './panels.js'
 import { Moment } from './moment.js'
 import { Blink } from './blink.js'
 import { notification } from './notification.js'
+import { MarginBar } from './topbar.js'
 
 const LAYOUT_VERSION = 3
 const QUICK = 160 // ms: a finger that moves on sooner swipes, and doesn't hold the page it has come down on
 const TOLD = 1600 // ms that "Bookmark: Added" stays
+const CLEAR = 14 // px between the marked words and the panel of Look Up
+const NARROW = 232 // px that panel keeps at least beside a long word
 const RIBBON = { width: 15, tail: 30, notch: 6.5 } // the tail ends that far below the status bar
-const ribbonLeft = m => m.W - Math.max(m.mx * .55, 18) - 9
+const ribbonLeft = m => m.W - m.ribbon
 
 // the first line or two of a page, cut after a whole word
 const opening = t => {
@@ -31,6 +36,8 @@ const opening = t => {
 }
 
 export class Reader extends EventTarget {
+    lifted = { x: 0, y: 0 } // how far the page has moved aside for Look Up
+
     constructor(root) {
         super()
         this.root = root
@@ -42,6 +49,7 @@ export class Reader extends EventTarget {
         this.blink = new Blink(this)
         this.ribbon = h('div.ribbon', { 'aria-hidden': true })
         this.root.append(this.ribbon)
+        this.margin = new MarginBar(this)
         this.#bindPaged()
         this.#bindFlow()
         this.#bindKeys()
@@ -70,7 +78,7 @@ export class Reader extends EventTarget {
         this.rec.bookmarks ??= []
         this.rec.highlights ??= []
         this.history = null
-        this.landed = this.laying = null
+        this.landed = this.laying = this.seen = null
         this.turn = this.prefs.turn
         this.letters = lettersOf(this.rec)
         this.style = resolveStyle(this.prefs, system.dark, this.letters)
@@ -86,8 +94,10 @@ export class Reader extends EventTarget {
         this.#flattenContents()
         this.counts = null
         this.counter = new PageCounter(book, () => this.pager?.busy || this.touching || this.blink.on)
-        await this.#lay(this.rec.pos ?? { s: this.#firstText() })
+        const { pos } = this.rec
+        await this.#lay(pos ?? { s: this.#firstText() })
         if (token !== this.token) return
+        this.#saw(pos)
         this.root.classList.remove('loading')
         this.#tickStart()
         this.#count()
@@ -152,8 +162,16 @@ export class Reader extends EventTarget {
         this.landed = pos?.o != null && stage?.loc ? { s: stage.loc.s, at: stage.offset(), o: pos.o } : null
     }
 
+    /** Whether a jump to this place would end where the reader is now. */
+    #shows({ s, o }) {
+        const { stage, flow } = this, v = stage.views.get(s)
+        if (stage.loc?.s !== s || !v?.ready) return false
+        return flow ? Math.abs(flow.past({ s, o })) < this.style.fs * 2 : v.pageOfOffset(o) === stage.loc.k
+    }
+
     async close() {
         this.token = null
+        clearTimeout(this.followTimer)
         clearTimeout(this.telling)
         this.told = null
         this.blink.stop()
@@ -191,7 +209,8 @@ export class Reader extends EventTarget {
         const full = { W: this.root.offsetWidth || box.width, H: this.root.offsetHeight || box.height }
         const W = whole(full.W), H = whole(full.H)
         const side = Math.max(...['--sal', '--sar'].map(name => parseFloat(css.getPropertyValue(name)) || 0))
-        return { full, ...layOut({ W, H, sat, sab, side, paged: this.prefs.turn !== 'scroll', style: this.style, whole }) }
+        const m = layOut({ W, H, sat, sab, side, paged: this.prefs.turn !== 'scroll', style: this.style, whole })
+        return { full, side, ribbon: Math.max(m.mx * .55, 18) + 9, ...m }
     }
 
     #fits() {
@@ -209,7 +228,7 @@ export class Reader extends EventTarget {
         const { style: s, root } = this
         root.style.backgroundColor = s.bg
         root.style.setProperty('--ink', s.fg)
-        for (const [name, colour] of [['--paper', s.bg], ['--muted', s.muted], ['--soft', s.soft]]) root.style.setProperty(name, colour)
+        for (const [name, colour] of [['--paper', s.bg], ['--muted', s.muted], ['--soft', s.soft], ['--low', s.low]]) root.style.setProperty(name, colour)
         // what is open over the book goes along, and what opens there later has the page's colour to be made of
         $('#layers').style.setProperty('--paper', s.bg)
         $('#layers').style.setProperty('--soft', s.soft)
@@ -255,6 +274,7 @@ export class Reader extends EventTarget {
     /** The text is back after a change. */
     settled() {
         this.#update()
+        this.#markAgain()
         this.guide?.resume()
     }
 
@@ -274,7 +294,9 @@ export class Reader extends EventTarget {
     }
     async #layOnce(pos) {
         const { stage, book, style } = this, { turn } = this.prefs
-        const word = this.guide?.on && stage?.loc ? this.guide.word() : null
+        // while Look Up is open, its words are what the reader is at: they stay on the screen
+        const { marked } = this, sought = marked?.panel && !marked.panel.closed ? { s: marked.s, o: marked.a } : null
+        const word = this.guide?.on && stage?.loc ? sought ?? this.guide.word() : null
         const place = pos ?? (stage?.loc ? this.#here() : this.rec.pos ?? { s: this.#firstText() })
         let moved = true
         if (!stage?.loc || !!this.flow !== (turn === 'scroll')) {
@@ -289,14 +311,14 @@ export class Reader extends EventTarget {
                 this.counter.stop()
                 this.shape = this.#shape()
                 this.#fitControls()
-                await stage.restyle(place.o)
-                if (book === this.book) this.#land(place)
+                await stage.restyle(place.o, sought)
+                if (book === this.book) this.#land(!sought || this.#shows(place) ? place : this.#shows(sought) ? sought : null)
             } else if (tinted) await stage.recolour()
         }
         if (book !== this.book) return
         if (word && moved) {
             this.guide.seat(word)
-            if (this.flow) this.#land(place)
+            if (this.flow) this.#land(sought ? null : place)
         }
         this.#update()
         if (!moved || pos) return
@@ -453,6 +475,7 @@ export class Reader extends EventTarget {
     #furniture(x, p, m, s, part) {
         const cols = m.cols
         const w = m.W / cols, middle = c => m.mx + m.colW / 2 + c * (m.colW + m.gap) // of a page
+        const kept = this.margin.keeps(m), most = Math.min(w - 96, kept ? 2 * (middle(0) - kept) : Infinity) // clock and battery stand beside the title
         x.textBaseline = 'middle'
         x.textAlign = 'center'
         x.fillStyle = s.muted
@@ -464,7 +487,7 @@ export class Reader extends EventTarget {
         }
         const head = (t, at) => {
             x.direction = fromRight(t) ? 'rtl' : 'ltr'
-            x.fillText(fit(t, w - 96), at, m.head)
+            x.fillText(fit(t, most), at, m.head)
             x.direction = 'ltr'
         }
         if (!this.book?.sections[p.s].fixed) {
@@ -524,16 +547,25 @@ export class Reader extends EventTarget {
 
     remember() { this.#remember() }
     #remember() {
-        const { stage, rec } = this
-        if (!stage?.loc || !rec || !stage.view()?.ready) return
-        // while pages are being laid out, their number goes with the settings of before
-        rec.pos = { ...this.#here(), k: stage.loc.k, key: this.pager && !this.laying ? this.#layoutKey() : null }
-        rec.progress = this.progress
+        const { stage, rec, flow } = this
+        if (!stage?.loc || !rec || !this.seen || flow?.away) return
+        flow?.look()
+        if (!stage.view()?.ready) return
+        if (!this.#overtaken()) {
+            // while pages are being laid out, their number goes with the settings of before
+            rec.pos = { ...this.#here(), k: stage.loc.k, key: this.pager && !this.laying ? this.#layoutKey() : null }
+            rec.progress = this.progress
+            this.#saw(rec.pos)
+        }
         rec.opened = Date.now()
         if (rec.want && rec.progress > .01) rec.want = false
         db.current = rec.id
         save()
     }
+
+    /** The screen shows this place of the book. */
+    #saw(pos) { this.seen = this.stage?.loc ? { was: spot({ pos }), here: spot({ pos: this.#here() }) } : null }
+    #overtaken() { return !!this.stage?.loc && overtaken(this.rec, this.seen, spot({ pos: this.#here() })) }
 
     async goTo(target, { remember = true } = {}) {
         await this.laying
@@ -546,12 +578,16 @@ export class Reader extends EventTarget {
         this.#update()
     }
     /** Another device has read on: go there, with a way back. */
-    async follow() {
-        const { pos } = this.rec
-        if (!this.book || !pos || this.touching || this.pager?.busy) return
+    async follow(again) {
+        const { book, rec: { pos } } = this
+        if (!book || !pos || again && !this.#overtaken()) return // a page turned meanwhile counts
+        clearTimeout(this.followTimer)
+        if (this.touching || this.pager?.busy) { this.followTimer = setTimeout(() => this.follow(true), 300); return }
         clearTimeout(this.saveTimer)
         await this.goTo({ s: pos.s, o: pos.o })
+        if (book !== this.book) return
         this.#land(pos)
+        this.#saw(pos)
         toast('Continued from your other device', 'cloudDone')
     }
     /** Highlights and bookmarks have come from another device. */
@@ -631,6 +667,7 @@ export class Reader extends EventTarget {
         this.chrome.inert = !on
         if (now) this.chrome.getAnimations({ subtree: true }).forEach(a => a.finish())
         native?.setBars(on)
+        this.dispatchEvent(new CustomEvent('controls', { detail: on }))
         if (on) this.#update()
     }
 
@@ -641,6 +678,7 @@ export class Reader extends EventTarget {
         const page = this.page
         els.left.textContent = this.told ?? (this.blink.on ? this.rec.title : this.pagesLeft())
         this.moment.place()
+        this.margin.draw()
         els.count.textContent = counts ? `${page} of ${counts.total}` : page ? `Page ${page}` : `${Math.round(this.progress * 100)}%`
         this.scrub.set(counts ? (page - 1) / Math.max(1, counts.total - 1) : this.progress)
         this.scrub.classList.toggle('off', !counts)
@@ -850,25 +888,82 @@ export class Reader extends EventTarget {
         if (!sel?.active) return
         this.selMenu?.close(true)
         const r = sel.screenRect()
-        const items = [
-            { icon: 'highlight', label: 'Highlight', action: () => this.#pickColor() },
-            { icon: 'note', label: 'Add Note', action: () => {
+        this.selMenu = menu({ floating: true, dark: this.style.dark, ...passageMenu({
+            highlight: () => this.#pickColor(),
+            note: () => {
                 const hl = this.addHighlight(this.prefs.lastColor === 'underline' ? 'yellow' : this.prefs.lastColor)
                 this.clearSelection()
                 noteSheet(this, hl, true)
-            } }, '-',
-            { icon: 'translate', label: 'Translate', action: () => { lookUp('translate', sel.text); this.clearSelection() } },
-            { icon: 'lookup', label: 'Look Up', action: () => { lookUp('define', sel.text); this.clearSelection() } },
-            { icon: 'search', label: 'Search', action: () => { const t = sel.text; this.clearSelection(); searchSheet(this, t.slice(0, 80)) } },
-            { icon: 'copy', label: 'Copy', action: async () => {
+            },
+            translate: () => { translate(sel.text); this.clearSelection() },
+            lookup: () => this.#lookUp(),
+            search: () => { const t = sel.text; this.clearSelection(); searchSheet(this, t.slice(0, 80)) },
+            copy: async () => {
                 const ok = await copyText(sel.text)
                 this.clearSelection()
                 if (ok) toast('Copied', 'copy')
-            } }, '-',
-            { icon: 'share', label: 'Share…', action: () => { this.shareQuote(sel.text); this.clearSelection() } },
-        ]
-        this.selMenu = menu({ floating: true, dark: this.style.dark, width: 216, items,
-            anchor: { style: {}, getBoundingClientRect: () => ({ ...r, top: r.top - 12, bottom: r.bottom + 14, width: r.right - r.left, height: r.bottom - r.top }) } })
+            },
+            share: () => { this.shareQuote(sel.text); this.clearSelection() },
+        }), anchor: { style: {}, getBoundingClientRect: () => ({ ...r, top: r.top - ROOM.above, bottom: r.bottom + ROOM.below, width: r.right - r.left, height: r.bottom - r.top }) } })
+    }
+
+    /** The panel with the dictionary. The words stay marked as long as it is open, also after the window has changed. */
+    #lookUp() {
+        const { selection } = this, { view, a, b, text } = selection
+        selection.hold()
+        this.marked = { s: view.index, a, b }
+        this.marked.panel = lookUpSheet({ reader: this, text, ...view.around(a, b), box: () => this.#wordBox(),
+            onclose: () => { this.marked = null; this.#lift(); this.clearSelection() } })
+        this.#showWord()
+    }
+    /** Where the marked words are while the page lies in its place. */
+    #wordBox() {
+        const { selection } = this
+        if (!selection?.active) return null
+        const { left, top } = selection.view.el.getBoundingClientRect()
+        const [x, y = 0] = getComputedStyle(this.flow ? this.flowHost : this.host).translate.split(' ').map(v => parseFloat(v) || 0) // on its way, too
+        const lines = selection.rects.map(r => new DOMRect(left - x + r.x, top - y + r.y, r.w, r.h)).filter(r => r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight)
+        if (!lines.length) return null
+        const [l, t, r, b] = [Math.min(...lines.map(r => r.left)), Math.min(...lines.map(r => r.top)), Math.max(...lines.map(r => r.right)), Math.max(...lines.map(r => r.bottom))]
+        return new DOMRect(l, t, r - l, b - t)
+    }
+    /** Moves the page aside just as far as the panel would cover the marked words. */
+    #showWord() {
+        const s = this.marked.panel, box = this.#wordBox(), side = s.panel.classList.contains('aside')
+        s.panel.style.width = ''
+        if (!box) return this.#lift()
+        let { place } = s
+        const css = getComputedStyle(document.documentElement), inset = name => (parseFloat(css.getPropertyValue(name)) || 0) + CLEAR
+        if (!side) return this.#lift(0, Math.max(0, Math.min(box.bottom + CLEAR - place.top, box.top - inset('--sat')))) // of a long passage the beginning
+        if (box.bottom <= place.top || box.top >= place.bottom) return this.#lift()
+        const room = () => place.left > innerWidth / 2 - place.width / 2 ? [inset('--sal'), place.left - CLEAR] : [place.right + CLEAR, innerWidth - inset('--sar')]
+        let [from, to] = room()
+        if (box.width > to - from) { // a long word in very large letters: the panel gives way as far as it can
+            s.panel.style.width = Math.max(NARROW, Math.floor(place.width - box.width + to - from)) + 'px';
+            ({ place } = s);
+            [from, to] = room()
+        }
+        // wider than what is left beside the panel: as much of its beginning as there is room for
+        this.#lift(box.width > to - from ? box.left - from : box.right > to ? box.right - to : Math.min(0, box.left - from))
+    }
+    /** By so many pixels to the left and up; none puts the page back. Nothing is laid out for that, and the place in the book stays. */
+    #lift(x = 0, y = 0) {
+        if (x === this.lifted.x && y === this.lifted.y) return
+        this.lifted = { x, y }
+        for (const el of [this.host, this.flowHost, $('.guide', this.root), this.ribbon, this.margin.el]) {
+            const from = getComputedStyle(el).translate, to = x || y ? `${-x}px ${-y}px` : 'none'
+            for (const a of el.getAnimations()) if (a.id === 'lift') a.cancel()
+            el.style.translate = to === 'none' ? '' : to
+            const a = move(el, [{ translate: from }, { translate: to }], { spring: [.44, .92], id: 'lift' })
+            a.finished.then(() => a.cancel()).catch(() => {})
+        }
+    }
+    #markAgain() {
+        const { marked, selection } = this, view = marked && this.stage?.views.get(marked.s)
+        if (view?.ready && !selection.active && selection.start(view, marked.a, marked)) selection.hold()
+        if (!marked?.panel || marked.panel.closed) return
+        marked.panel.refit() // the word may be on the other side now, and Android tells of its edges only after the window has changed
+        this.#showWord()
     }
 
     #pickColor() {
@@ -911,6 +1006,7 @@ export class Reader extends EventTarget {
             if (!g.mode) {
                 if (Math.hypot(dx, dy) < (g.mouse ? 5 : 9)) return
                 clearTimeout(g.timer)
+                if (g.top && dy > Math.abs(dx)) this.margin.stepAside()
                 const dir = (dx < 0) !== this.book.rtl ? 1 : -1
                 if (g.caught && !(e.timeStamp - g.t < QUICK && Math.abs(dx) > Math.abs(dy) && dir === (g.caught.goal ? 1 : -1))) {
                     g.mode = 'turn'
@@ -1003,6 +1099,7 @@ export class Reader extends EventTarget {
             if (g.mode === 'select') return this.selection.extendTo(e.clientX, e.clientY)
             if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 9) {
                 clearTimeout(g.timer)
+                if (g.top && e.clientY > g.y) this.margin.stepAside()
                 if (e.pointerType === 'mouse' && !g.mode && this.#selectFrom(g.x, g.y)) g.mode = 'select'
                 else g.mode ||= 'scroll'
             }
@@ -1244,12 +1341,10 @@ export const shareText = async text => {
     if (await copyText(text)) toast('Copied', 'copy')
 }
 
-const lookUp = (kind, text) => {
-    if (native) return native.lookUp(kind, text)
+const translate = text => {
+    if (native) return native.translate(text)
     const lang = (navigator.language || 'en').slice(0, 2)
-    const q = encodeURIComponent(text.trim())
-    openLink(kind === 'translate' ? `https://translate.google.com/?sl=auto&tl=${lang}&text=${q}&op=translate`
-        : `https://${lang}.wiktionary.org/wiki/${q}`)
+    openLink(`https://translate.google.com/?sl=auto&tl=${lang}&text=${encodeURIComponent(text.trim())}&op=translate`)
 }
 
 const EPUB_NS = 'http://www.idpf.org/2007/ops'

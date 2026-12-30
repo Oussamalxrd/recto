@@ -3,6 +3,7 @@
 // Drive.java, in a browser with fetch() and Google's sign-in script.
 import { files as local } from '../store.js'
 import { CONFIG } from '../config.js'
+import { off } from '../trial.js'
 
 const native = globalThis.Native
 const PHOTOS = 'https://lh3.googleusercontent.com' // also in the policy in index.html, and in Photo.java
@@ -149,4 +150,4 @@ class Web {
 }
 
 export const drive = native ? new App() : new Web()
-export const available = native ? CONFIG.googleAndroid : !!CONFIG.googleWebClient
+export const available = native ? CONFIG.googleAndroid && !off : !!CONFIG.googleWebClient

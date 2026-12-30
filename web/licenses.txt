@@ -863,3 +863,43 @@ STARTER BOOK
 Pride and Prejudice by Jane Austen, produced by Standard Ebooks and dedicated
 to the public domain (CC0 1.0).
 https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice
+
+
+DICTIONARIES
+
+The dictionaries for Look Up are not part of Recto; each comes when the reader taps Download.
+Their entries, and the few shown under Show Me on the page What's New, are by the authors of
+Wiktionary (https://www.wiktionary.org), from its English, French, German and Spanish editions;
+the Arabic dictionary and some Spanish entries are from the English one.
+They are licensed under the Creative Commons Attribution-ShareAlike 4.0 International License
+(CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/) and remain under it, not under
+the licence of Recto. They were shortened and rearranged for Recto. Each entry in Look Up links
+to its page, where its authors are listed under History.
+Taken out of Wiktionary with wiktextract by Tatu Ylonen (https://github.com/tatuylonen/wiktextract),
+by way of https://kaikki.org.
+Recto is not affiliated with Wiktionary or the Wikimedia Foundation.
+
+
+FREE BOOKS
+
+None of these books is part of Recto; each comes when the reader taps Get.
+
+Project Gutenberg (https://www.gutenberg.org): the books are under the Project
+Gutenberg License, which is in each of them
+(https://www.gutenberg.org/policy/license.html). The small covers in Recto are taken from
+these books. This eBook is for the use of anyone anywhere in
+the United States and most other parts of the world at no cost and with almost no
+restrictions whatsoever. You may copy it, give it away or re-use it under the terms of the
+Project Gutenberg License included with this eBook or online at www.gutenberg.org. If you
+are not located in the United States, you will have to check the laws of the country where
+you are located before using this eBook.
+
+Standard Ebooks (https://standardebooks.org): what Standard Ebooks has made is dedicated to
+the public domain (CC0 1.0), the small covers in Recto too. The books themselves are in the
+public domain in the United States. If you are located somewhere else, check the laws of
+your country before using them.
+
+Hindawi Foundation (https://www.safahat.org): books and covers come straight from its own
+server. What may be done with a book stands on Hindawi's own pages in it.
+
+Recto is not affiliated with any of them.

@@ -85,8 +85,9 @@ export class Selection {
     get active() { return !!this.view }
     get text() { return this.view ? this.view.textBetween(this.a, this.b) : '' }
 
-    start(view, offset) {
-        const w = view.wordAt(offset)
+    /** Marks the word at an offset, or exactly { a, b }. */
+    start(view, offset, exact) {
+        const w = exact ? { start: exact.a, end: exact.b } : view.wordAt(offset)
         if (!w) return false
         this.clear()
         this.view = view
@@ -189,6 +190,9 @@ export class Selection {
             top: Math.min(...vis.map(r => r.top)), bottom: Math.max(...vis.map(r => r.bottom)),
         }
     }
+
+    /** The words stay marked, but nobody can change them: while something about them is open. */
+    hold() { for (const k of this.knobs) k.remove() }
 
     clear() {
         if (!this.view) return

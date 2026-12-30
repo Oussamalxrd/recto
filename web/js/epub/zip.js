@@ -72,6 +72,7 @@ export class Zip {
                 name,
                 flags: u16(cd, p + 8),
                 method: u16(cd, p + 10),
+                crc: u32(cd, p + 16),
                 compressed: u32(cd, p + 20),
                 size: u32(cd, p + 24),
                 offset: u32(cd, p + 42),
@@ -116,13 +117,20 @@ export class Zip {
     has(name) { return !!this.#find(name) }
     size(name) { return this.#find(name)?.size ?? 0 }
 
-    async blob(name, type = '') {
+    /** A file as it is stored, for putting it into another archive (join.js). */
+    async raw(name) {
         const e = this.#find(name)
         if (!e) return null
         if (e.flags & 1) throw new Error('This EPUB is copy-protected (encrypted).')
         const head = await this.#view(e.offset, e.offset + 30)
         const start = e.offset + 30 + u16(head, 26) + u16(head, 28)
-        const raw = this.#blob.slice(start, start + e.compressed)
+        return { method: e.method, crc: e.crc, size: e.size, data: this.#blob.slice(start, start + e.compressed) }
+    }
+
+    async blob(name, type = '') {
+        const e = await this.raw(name)
+        if (!e) return null
+        const raw = e.data
         if (e.method === 0) return new Blob([raw], { type })
         if (e.method !== 8) throw new Error(`Unsupported compression in ${name}`)
         const stream = raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))

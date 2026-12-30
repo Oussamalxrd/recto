@@ -130,6 +130,7 @@ export const resolveStyle = (prefs, systemDark, letters = 'latin') => {
     return {
         theme: theme.id, bg, fg, dark, night, fs,
         muted,
+        low: readable('#ff3b30', bg, fg), // the battery in the margin, when it is
         soft: onGlass(muted, glassGrounds(bg, marks, dark), dark),
         link: readable(dark ? '#7fb4ff' : theme.id === 'calm' ? '#8a4b12' : '#1f5fbf', bg, fg),
         marks,

@@ -10,11 +10,17 @@
 //   curl -T <a trial APK with a higher version> "http://127.0.0.1:8099/pretend/release?version=1.4"
 // The notes are the section in CHANGELOG.md, or &notes=… . &way=slow takes ten seconds, cut ends half-way, damaged has a
 // wrong byte. PUT without a file changes only the way. DELETE /pretend/release takes the release away.
+//
+// And the place where the dictionaries of Look Up will be, with the same ways: pretend-dictionaries.mjs.
+// And for the sources of free books, pretend-sources.mjs.
 import http from 'node:http'
 import zlib from 'node:zlib'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
+import { dictionaries, send } from './pretend-dictionaries.mjs'
+import { sources } from './pretend-sources.mjs'
 
+const place = dictionaries(), free = sources()
 const files = new Map()
 let made = 0
 const put = (meta, body = Buffer.alloc(0)) => {
@@ -44,19 +50,6 @@ let release = null
 const section = v => fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8').split(/^## /m).find(s => s.split(/\s/, 1)[0] === v)?.replace(/^.*\n+/, '').trim() ?? ''
 const gitHub = host => release ? [{ draft: false, prerelease: false, body: release.notes, assets: [{ name: `Recto-${release.version}.apk`,
     browser_download_url: `http://${host}/apk/Recto-${release.version}.apk`, digest: 'sha256:' + crypto.createHash('sha256').update(release.apk).digest('hex') }] }] : []
-const sendApk = async a => {
-    const { apk, way } = release, bytes = way === 'damaged' ? Buffer.from(apk) : apk, end = way === 'cut' ? bytes.length >> 1 : bytes.length
-    if (way === 'damaged') bytes[bytes.length >> 1] ^= 1
-    a.writeHead(200, { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Length': bytes.length })
-    const step = way === 'slow' || way === 'cut' ? Math.ceil(bytes.length / 50) : bytes.length
-    for (let at = 0; at < end && !a.destroyed; at += step) {
-        a.write(bytes.subarray(at, Math.min(end, at + step)))
-        if (step < bytes.length) await new Promise(r => setTimeout(r, 200))
-    }
-    if (way === 'cut') a.destroy()
-    else a.end()
-}
-
 const answer = async (q, url) => {
     const body = await read(q), path = url.pathname, id = path.split('/').pop(), type = url.searchParams.get('uploadType')
     if (path === '/pretend') {
@@ -101,7 +94,8 @@ const answer = async (q, url) => {
 
 const port = +(process.argv[2] ?? 8099)
 http.createServer(async (q, a) => {
-    if (q.url.startsWith('/apk/') && release) return sendApk(a)
+    if (q.url.startsWith('/apk/') && release) return send(a, release.apk, release.way, 'application/vnd.android.package-archive')
+    if (place.answer(q, a) || free.answer(q, a)) return
     const r = await answer(q, new URL(q.url, 'http://x')).catch(e => { console.error(q.method, q.url, e); return null })
     if (r?.Location) a.setHeader('Location', r.Location)
     a.writeHead(r ? 200 : 404, { 'Content-Type': r === photo ? 'image/png' : Buffer.isBuffer(r) ? 'application/octet-stream' : 'application/json' })

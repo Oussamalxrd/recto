@@ -5,6 +5,7 @@ import { db, save, files, adding, quietly } from './store.js'
 import { native } from './ui.js'
 import { mix } from './engine/style.js'
 import { fromRight } from './direction.js'
+import { signOf, wareBySign } from './shelf.js'
 
 const digest = async blob => {
     const edge = 1 << 16
@@ -24,14 +25,19 @@ export const loadImage = async src => {
 const GROUNDS = [['#23395b', '#f3ead7'], ['#6b2737', '#f7e9dc'], ['#2f4b3c', '#eef0dc'], ['#5a4a78', '#f3ecfa'],
     ['#8a4b2a', '#fbeedd'], ['#1f4e5f', '#e6f3f2'], ['#3d3a36', '#efe8da'], ['#7a5c1e', '#fff5dc']]
 
+/** The colours of a drawn cover, by its title: ground and letters. */
+export const groundOf = title => {
+    let n = 0
+    for (const ch of title) n = (n * 31 + ch.codePointAt(0)) >>> 0
+    return GROUNDS[n % GROUNDS.length]
+}
+
 /** The cover for a book that comes without one: title and author in the middle of a thin frame. */
 const drawCover = async ({ title, author }) => {
     await document.fonts.load('700 40px "Recto Display"').catch(() => {})
     const W = 480, H = 720, ROOM = 380
     const c = new OffscreenCanvas(W, H), x = c.getContext('2d')
-    let n = 0
-    for (const ch of title) n = (n * 31 + ch.codePointAt(0)) >>> 0
-    const [bg, fg] = GROUNDS[n % GROUNDS.length]
+    const [bg, fg] = groundOf(title)
     const g = x.createLinearGradient(0, 0, 0, H)
     g.addColorStop(0, mix(bg, '#ffffff', .1))
     g.addColorStop(1, mix(bg, '#000000', .4))
@@ -93,10 +99,18 @@ const accent = canvas => {
     return '#' + rgb.map(v => Math.round(Math.min(255, v)).toString(16).padStart(2, '0')).join('')
 }
 
-const makeCover = async book => {
+/** A free book (shelf.js) is called as it is in Recto's list, on every device. Hindawi's names are the same in the file. */
+const named = (book, ware) => {
+    if (!ware || ware.from === 'hi') return book.metadata
+    if (book.metadata.title !== ware.title) book.metadata.titleSort = ''
+    return Object.assign(book.metadata, { title: ware.title, author: ware.author })
+}
+
+const makeCover = async (book, ware) => {
     let source = null, vector = false
     try {
-        const c = await book.cover()
+        // many files of Project Gutenberg have a cover that a program has made: then Recto draws one, as in Discover
+        const c = ware?.from === 'pg' && !ware.inside ? null : await book.cover()
         vector = !!c?.svg
         if (c) source = await loadImage(c.blob ?? c.url)
     } catch (e) { console.warn('cover', e) }
@@ -116,8 +130,8 @@ const makeCover = async book => {
     return { blob: await canvas.convertToBlob({ type: 'image/webp', quality: .86 }), w: canvas.width, h: canvas.height, color: accent(canvas), drawn }
 }
 
-/** Returns { id, isNew } or throws with a message fit for the reader. */
-export const addBook = async (blob, name = '', keep) => {
+/** Returns { id, isNew } or throws with a message fit for the reader. ware: the free book it is, if it came from Discover. */
+export const addBook = async (blob, name = '', keep, ware) => {
     const id = await digest(blob)
     if (db.books[id]?.cloud) { // known from another device, and now the file is here
         if (keep) await keep(id)
@@ -135,11 +149,11 @@ export const addBook = async (blob, name = '', keep) => {
     const book = await Epub.open(blob)
     try {
         adding.add(id)
-        const cover = await makeCover(book)
+        const m = named(book, ware)
+        const cover = await makeCover(book, ware)
         if (keep) await keep(id)
         else await files.putBook(id, blob)
         await files.putCover(id, cover.blob)
-        const m = book.metadata
         const now = Date.now()
         db.books[id] = {
             id, title: m.title === 'Untitled' && name ? name.replace(/\.epub$/i, '') : m.title, author: m.author,
@@ -147,7 +161,7 @@ export const addBook = async (blob, name = '', keep) => {
             published: m.published, series: m.series ?? undefined, translator: m.translator || undefined,
             added: now, opened: 0, progress: 0, size: blob.size, rtl: book.rtl, cover: now, w: cover.w, h: cover.h, color: cover.color, drawn: cover.drawn, sharp: true,
             drawnAs: cover.drawn ? words({ title: m.title, author: m.author }) : undefined,
-            bookmarks: [], highlights: [],
+            bookmarks: [], highlights: [], free: ware && signOf(ware),
         }
         // deleted once and added again, it is a new book in the reader's own order too
         if (db.order?.includes(id)) quietly(() => { db.order = db.order.filter(x => x !== id) })
@@ -166,10 +180,10 @@ export const arrived = async (id, blob) => {
     const b = db.books[id]
     const book = await Epub.open(blob)
     try {
-        const m = book.metadata
+        const ware = wareBySign(b.free), m = named(book, ware)
         Object.assign(b, { about: m.description, publisher: m.publisher, published: m.published, rtl: book.rtl })
         if (!b.cover) {
-            const cover = await makeCover(book)
+            const cover = await makeCover(book, ware)
             await files.putCover(id, cover.blob)
             Object.assign(b, { cover: Date.now(), drawn: cover.drawn, sharp: true })
         }
@@ -232,7 +246,7 @@ export const sharpenCovers = async () => {
                 if (!blob) continue
                 const book = await Epub.open(blob)
                 let cover
-                try { cover = (await book.cover())?.svg && await makeCover(book) } finally { book.destroy() }
+                try { cover = (await book.cover())?.svg && await makeCover(book, wareBySign(b.free)) } finally { book.destroy() }
                 if (db.books[b.id] !== b) continue // deleted meanwhile
                 if (cover && !cover.drawn) {
                     await files.putCover(b.id, cover.blob)
@@ -264,14 +278,14 @@ export const addFiles = async (list, onstep) => {
 /** Files the Android side has already copied into its inbox. */
 export const addInbox = async (list, onstep) => {
     const out = { added: [], known: [], failed: [] }
-    for (const [i, { file, name }] of list.entries()) {
+    for (const [i, { file, name, ware }] of list.entries()) {
         onstep?.(i, list.length, name)
         try {
             if (!file) throw new Error('The file couldn’t be read. Save it to this device first, then add it from here.')
             const res = await fetch('/inbox/' + file)
             if (!res.ok) throw new Error('The file could not be read.')
             const blob = await res.blob()
-            const r = await addBook(blob, name, async id => id ? native.adopt(file, id) : native.discard(file))
+            const r = await addBook(blob, name, async id => id ? native.adopt(file, id) : native.discard(file), ware)
             ;(r.isNew ? out.added : out.known).push(r.id)
         } catch (e) {
             console.warn(e)

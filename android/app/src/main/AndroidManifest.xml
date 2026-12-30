@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- updates from GitHub and sync with the person's own Google Drive; the web view itself has no network -->
+    <!-- updates from GitHub and sync with the person's own Google Drive, dictionaries and free books; the web view of the books itself has no network -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -58,6 +58,14 @@
                 <data android:mimeType="application/epub+zip" />
             </intent-filter>
         </activity>
+        <!-- the page of a source of free books in a window, when it answers with one instead of a book -->
+        <activity
+            android:name=".SourcePage"
+            android:exported="false"
+            android:theme="@style/Window"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|colorMode" />
         <!-- The icon on the Home Screen, AppIcon.java: exactly one of the two is on. The first keeps the name the activity had
              up to 1.3, or the icons that are out there would vanish with the update. Neither name may ever change. -->
         <activity-alias android:name=".MainActivity" android:targetActivity=".RectoActivity" android:icon="@mipmap/icon" android:enabled="true" android:exported="true">
