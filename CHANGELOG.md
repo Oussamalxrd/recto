@@ -13,6 +13,7 @@ New covers, smoother Discover
 - Settings has a group for Discover. Choose the language it opens in, or hide Discover altogether. Books in your Library always stay.
 - Recto looks for a new version when you start it, if it last did more than 5 minutes ago, and when you come back to it after more than an hour. Before, it waited six hours.
 - While it is closed, it now looks about every hour, less often if Android saves battery. Before, it was about once a day. You still get one notification for each version, and you can turn it off under Settings, Notify Me About Updates.
+- A tap on Update or Updates while Recto is already looking for a new version now counts.
 
 ## 1.5.3
 
