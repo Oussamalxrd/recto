@@ -33,10 +33,11 @@ const all = Object.values(CATALOGUE).flat().flatMap(r => r.books)
 const byKey = new Map(all.map(b => [b.key, b]))
 export const wareOf = key => byKey.get(key)
 /** On the pages of thahabi.org the reader makes the file, and may make one of another book there: is this title the one of this book?
- *  Only a title in Arabic letters says so, and one word in common is enough. */
+ *  Only a title in Arabic letters says so, and one word in common is enough. Short words don't count, unless there is nothing else: الأم. */
 export const isFor = (b, title) => {
-    const words = s => fold(s).split(/[^\p{L}\p{N}]+/u).map(w => w.replace(/^ال/, '')).filter(w => w.length > 2 && !['كتاب', 'شرح'].includes(w))
-    return b.from !== 'th' || !/[\u0621-\u064a]/.test(title ?? '') || words(title).some(w => words(b.title).includes(w))
+    const words = s => fold(s).split(/[^\p{L}\p{N}]+/u).map(w => w.replace(/^ال/, '')).filter(Boolean)
+    const all = words(b.title), telling = all.filter(w => w.length > 2 && !['كتاب', 'شرح'].includes(w)), own = telling.length ? telling : all
+    return b.from !== 'th' || !/[\u0621-\u064a]/.test(title ?? '') || words(title).some(w => own.includes(w))
 }
 /** The small cover in the app of a book that is `inside`. */
 export const pictureOf = b => `img/shelf/${b.key}.webp`

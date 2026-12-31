@@ -56,6 +56,10 @@ test('the books of thahabi.org stand in one row, the last of Arabic, and nothing
     const b = wareOf('th1107')
     for (const [title, is] of [[b.title, true], ['رِياضُ الصّالحين من كلام سيد المرسلين', true], ['صيد الخاطر', false], ['كتاب الأذكار', false], ['book-1107', true], [undefined, true]]) assert.equal(isFor(b, title), is, title)
     assert.ok(isFor(wareOf('pg1342'), 'قصة'))
+    // every one is known by its own title, and by the longer one it has on that site
+    for (const b of all) if (b.from === 'th') assert.ok(isFor(b, b.title), b.key)
+    for (const [key, title, is] of [['th22272', 'الأم للشافعي ط -أخرى', true], ['th22272', 'الرسالة للشافعي', false], ['th2574', 'تفسير القرطبي', true], ['th3494', 'موطأ مالك ت الأعظمي', true],
+        ['th9570', 'متن الشاطبية = حرز الأماني - الكتاب النفيس', true], ['th8533', 'شرح ألفية ابن مالك للشاطبي = المقاصد الشافية', true]]) assert.equal(isFor(wareOf(key), title), is, title)
 })
 
 test('every painting on a cover is named, with a painter who died more than 70 years ago', () => {

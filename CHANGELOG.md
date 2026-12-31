@@ -2,6 +2,13 @@
 
 The section of a version becomes its release notes, which the app shows with the update. Its first line, if it has 30 characters or fewer, also stands on the card on Home.
 
+## 1.5.3
+
+More classical Islamic books
+
+- The row from thahabi.org, under Arabic in Discover, has 240 books now, 80 more than before. New are the collections of al-Bukhari and Muslim, the commentaries on the Quran by al-Tabari, al-Qurtubi and Ibn Kathir, the history of Ibn Khaldun, and well-known works by al-Nawawi, Ibn Hajar, al-Suyuti, al-Ghazali, Ibn Taymiyya, Ibn al-Qayyim, al-Dhahabi and others.
+- They work as before: tap one, and make an EPUB of it on the page that opens.
+
 ## 1.5.2
 
 Over 1,700 free books
