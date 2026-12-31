@@ -7,7 +7,7 @@ The section of a version becomes its release notes, which the app shows with the
 Over 1,700 free books
 
 - Discover has more than three times as many books: about 500 in English and 950 in Arabic from Hindawi, old and new, among them many by Naguib Mahfouz, Taha Hussein, Abbas Mahmoud al-Aqqad and Tewfik al-Hakim.
-- New under Arabic: a row of 160 classical works from thahabi.org. Tap one and its page opens in a window. Make an EPUB there, and Recto puts it in your Library.
+- New under Arabic: a row of 160 classical works from thahabi.org. Tap one and its page opens in a window. Recto shows you how to make an EPUB there, and puts it in your Library.
 - French and German books without a cover of their own now show an old painting that fits them. The page of a book says which one.
 - Some covers were not for everyone’s eyes. Recto shows a calm one instead, also in your Library.
 

@@ -83,7 +83,7 @@ const begin = b => {
 /** In a browser: the page of the book at its source, where the reader downloads it as on any website. */
 const lead = async b => {
     const { name } = SOURCES[b.from]
-    const how = b.from === 'th' ? 'Make an EPUB of the whole book on its page there and download it, then add it to your Library.' : `A browser doesn’t let Recto fetch books from other websites. Download the EPUB${b.volumes ? 's of all volumes' : ''} on the page of ${name}, then add ${b.volumes ? 'them' : 'it'} to your Library.`
+    const how = b.from === 'th' ? 'On its page there, tap تحميل PDF / EPUB, choose EPUB and tap إنشاء الملف. Then add the file to your Library.' : `A browser doesn’t let Recto fetch books from other websites. Download the EPUB${b.volumes ? 's of all volumes' : ''} on the page of ${name}, then add ${b.volumes ? 'them' : 'it'} to your Library.`
     if (await dialog({ title: `Get it from ${name}`, message: how,
         actions: [{ label: 'Cancel', cancel: true }, { label: 'Open Page', value: true }] })) globalThis.open(linkOf(b.key), '_blank', 'noopener')
 }

@@ -19,6 +19,7 @@ const DEFAULTS = {
         vibration: 'medium', goalNote: false, colour: 'blue', widgetPercent: true, widgetBackground: 'pure',
         topBar: 'phone', readingBar: 'none', batteryPercent: true,
         freeBooks: null, freeLanguages: null, freeLanguage: null, // null until the reader chooses, see discover.js
+        freeHow: false, // the steps for thahabi.org have been shown
         sort: 'recent', sorts: {}, view: 'grid', guideDim: 'medium', lastColor: 'yellow',
     },
     goals: { daily: 5, yearly: 3, on: true },

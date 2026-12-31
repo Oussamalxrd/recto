@@ -103,8 +103,22 @@ const getButton = (b, cls) => {
     paint(el)
     return el
 }
+/** How the reader makes a file at thahabi.org, with the words that stand on the buttons there. go: what comes after it, the first time. */
+const howTo = go => {
+    haptic()
+    const says = (...words) => h('li', h('span', words.map((w, i) => i % 2 ? h('b', { dir: 'auto' }, w) : w)))
+    const s = sheet({ title: 'How It Works', cls: 'how', left: h('span'), right: button('close', 'Close', () => s.close(), 'round.fill'), body: h('div.pad',
+        h('ol.demo-steps.end', says('On the page of the book, tap ', 'تحميل PDF / EPUB', '.'), says('Choose ', 'EPUB', ' and the whole book, ', 'الكتاب كاملًا', '.'),
+            says('Tap ', 'إنشاء الملف', ' and wait until the file is ready.'), says(native ? 'Recto takes the file and puts it in your Library.' : 'Add the file to your Library.')),
+        h('p.quiet', 'If the page first asks whether you are a person, answer that. If the file is ready and nothing happens, tap ', h('b', { dir: 'auto' }, 'حفظ الملف'), '.'),
+        go ? h('button.wide.main', { type: 'button', onclick: () => { s.close(); go() } }, 'Open the Page') : null) })
+}
 /** A book of thahabi.org has all there is to know on its page there, and it is made there too: a tap leads straight to it. */
-const opens = b => b.from === 'th' && !free.own(b) && free.partOf(b) === undefined ? free.get(b) : warePage(b)
+const opens = b => {
+    if (b.from !== 'th' || free.own(b) || free.partOf(b) !== undefined) return warePage(b)
+    if (!native || db.prefs.freeHow) return free.get(b)
+    howTo(() => { db.prefs.freeHow = true; save(); free.get(b) })
+}
 const cell = (b, quiet) => {
     const el = h('button.ware-cell', { type: 'button', 'data-ware': b.key, onclick: () => opens(b) },
         h('span.at', coverOf(b, quiet), h('i.ware-spin'), h('i.have', iconEl('check'))), h('b', { dir: 'auto' }, b.title), h('small', { dir: 'auto' }, b.author || '\u00a0'))
@@ -224,7 +238,8 @@ const show = top => {
         const { lang, row } = inside
         const whole = h('div.shelf.wares', row.books.map(b => cell(b)))
         fill(root, h('header', button('left', 'Back', () => { haptic(); discoverBack() }, 'round')),
-            h('div.whole-head', h('h1', nameOf(lang, row)), h('p.quiet', row.alone ? `${row.books.length} books. Tap one, and make an EPUB of it on the page that opens.` : `${row.books.length} free books from ${sources(row)}`)), whole)
+            h('div.whole-head', h('h1', nameOf(lang, row)), h('p.quiet', row.alone ? `${row.books.length} books. Tap one, and make an EPUB of it on the page that opens.` : `${row.books.length} free books from ${sources(row)}`),
+                row.alone ? h('button.show-more', { type: 'button', onclick: () => howTo() }, 'How It Works') : null), whole)
     } else front(root)
     drew = `${inside?.lang}/${inside?.row.id}`
     app.edge(root)

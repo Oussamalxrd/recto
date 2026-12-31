@@ -414,6 +414,10 @@ section { margin-bottom: 30px; }
 .whole-head { margin: calc(12 * var(--u)) var(--mr) calc(22 * var(--u)) var(--ml); }
 .whole-head h1 { font: 700 calc(33 * var(--t))/1.15 var(--serif); letter-spacing: -.008em; overflow-wrap: anywhere; }
 .whole-head p { margin-top: 5px; font-size: 14.5px; }
+.whole-head .show-more { margin: 0 0 -12px -10px; }
+.how .pad { padding: 4px 20px 20px; }
+.how b { font-weight: 600; white-space: nowrap; }
+.how .quiet { margin: 16px 0 18px; font-size: 14.5px; }
 #discover > .shelf { margin: 0 var(--mr) 0 var(--ml); }
 
 /* the page of a free book */

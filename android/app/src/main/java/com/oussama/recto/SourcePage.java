@@ -80,7 +80,10 @@ public final class SourcePage extends Activity {
         s.setGeolocationEnabled(false);
         s.setSaveFormData(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " " + BookSource.WHO); // here too it is said who asks
+        // Here too it is said who asks. Not where the page makes the file: it does so in a worker, whose script Android fetches without what is
+        // added here, and a check the reader has passed counts for one name only. There the web view's own stays, which says that it is one,
+        // and every request has the name of the app beside it.
+        if (!books.byHand()) s.setUserAgentString(s.getUserAgentString() + " " + BookSource.WHO);
         ProgressBar busy = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onProgressChanged(WebView v, int percent) {
