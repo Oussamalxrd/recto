@@ -21,6 +21,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -43,7 +45,7 @@ import java.util.zip.ZipFile;
 abstract class BookSource {
     static final String TAG = "Recto", WHO = "Recto/" + BuildConfig.VERSION_NAME + " (+https://github.com/Oussamalxrd/recto)";
     private static final long SPARE = 32L << 20, MOST = 300L << 20; // bytes that stay free, and of one book
-    private static final int COVER = 6 << 20; // bytes of a cover at most
+    private static final int COVER = 6 << 20, COVERS = 40 << 20; // bytes of a cover at most, and of all that are kept
     private static final AtomicInteger COUNT = new AtomicInteger();
 
     /** kind: what went wrong, in the words of WRONG in free.js; "check" is for the reader, see SourcePage. */
@@ -97,7 +99,7 @@ abstract class BookSource {
     abstract String pathOf(String n);
     /** Another address of the same file, to which the first one leads. */
     boolean leadsTo(String path, String n) { return false; }
-    /** Where a cover is; version: what the list knows of it. null: this source is asked for none. */
+    /** Where a cover is; version: what the list knows of it. null: this one isn't asked for. */
     abstract String coverOf(String n, String version);
 
     /** The one thing Recto Test asks for on the internet, unless it knows a pretend server: then that one stands in for the sources too. */
@@ -270,10 +272,22 @@ abstract class BookSource {
 
     // ---------------------------------------------------------------- covers
 
-    /** The file of a cover on this device; name as fetchCover() told it. */
+    /** The file of a cover on this device; name as fetchCover() told it. Its date is when it was wanted last. */
     static File cover(Context c, String name) throws IOException {
         if (!name.matches("[a-z0-9._-]{3,200}\\.(svg|jpg)")) throw new IOException("bad name");
-        return new File(new File(c.getCacheDir(), "free-covers"), name);
+        File f = new File(new File(c.getCacheDir(), "free-covers"), name);
+        f.setLastModified(System.currentTimeMillis());
+        return f;
+    }
+    /** Too many: those go that nobody has looked at for longest. If one is wanted again, it is asked for again. */
+    private static synchronized void makeRoom(File covers) {
+        File[] all = covers.listFiles((d, name) -> !name.endsWith(".part"));
+        if (all == null) return;
+        Map<File, Long> when = new HashMap<>(); // read once: another thread may change a date while this sorts
+        long size = 0;
+        for (File f : all) { when.put(f, f.lastModified()); size += f.length(); }
+        Arrays.sort(all, Comparator.comparing(when::get));
+        for (int i = 0; i < all.length && size > COVERS; i++) { long n = all[i].length(); if (all[i].delete()) size -= n; }
     }
 
     /** The names of those that are here already. */
@@ -311,6 +325,7 @@ abstract class BookSource {
             if (name.endsWith(".svg") ? !new String(b, 0, Math.min(b.length, 2000), StandardCharsets.UTF_8).contains("<svg") : b.length < 100 || (b[0] & 255) != 0xff || (b[1] & 255) != 0xd8) return false;
             Files.write(part.toPath(), b);
             Files.move(part.toPath(), cover(app, name).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            makeRoom(covers);
             return true;
         } finally {
             part.delete();

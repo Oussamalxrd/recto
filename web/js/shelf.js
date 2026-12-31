@@ -19,14 +19,17 @@ export const linkOf = key => key.startsWith('pg') ? `https://www.gutenberg.org/e
 /** Without vowel signs, accents and marks, and with letters alike that are often taken for each other. */
 export const fold = s => (s ?? '').normalize('NFD').replace(/[\p{M}ـ]/gu, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/œ/gi, 'oe').replace(/ß/g, 'ss').replace(/['’‘ʼʿʾ`´]/g, '').toLowerCase()
 
-/** language -> [{ id, name, books }]. Every book has key, title, author, lang, genre, from, and `parts`, the names of the files it is made of. */
+/** language -> [{ id, name, books }]. Every book has key, title, author, lang, genre, from, and `parts`, the names of the files it is made of.
+ *  real: it has a cover that somebody made, not a program. inside: that is in the app; if it isn't, `asks` says that its source has it. */
 export const CATALOGUE = Object.fromEntries(Object.entries(LISTS).map(([lang, rows]) => [lang, rows.map(r => ({ id: r.name, name: r.name,
     books: r.books.map(b => ({ ...b, lang, genre: r.name, from: b.key.slice(0, 2), parts: b.volumes?.map(([key]) => key) ?? [b.key],
-        ratio: b.ratio ?? (b.key.startsWith('hi') ? 4 / 3 : 1.5), inside: !!b.ratio })),
+        ratio: b.ratio ?? (b.key.startsWith('hi') ? 4 / 3 : 1.5), real: !!b.ratio || !b.key.startsWith('pg'), inside: !!b.ratio && !b.cover, asks: !!b.cover || b.key.startsWith('hi') })),
 })).filter(r => r.books.length)]))
 const all = Object.values(CATALOGUE).flat().flatMap(r => r.books)
 const byKey = new Map(all.map(b => [b.key, b]))
 export const wareOf = key => byKey.get(key)
+/** The small cover in the app of a book that is `inside`. */
+export const pictureOf = b => `img/shelf/${b.key}.webp`
 
 /** What stands as `free` on a book of the library: which free book it is. Hindawi's have only their number, as in the first version.
  *  A work in volumes shares the first number with its first volume, but not this sign. */

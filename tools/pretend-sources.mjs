@@ -24,7 +24,7 @@ const BOOKS = [
     [/^\/cache\/epub\/(\d+)\/pg\1-images-3\.epub$/, m => 'pg' + m[1]],
     [/^\/ebooks\/([a-z0-9_/-]+)\/downloads\/([a-z0-9_-]+)\.epub$/, m => m[1].replaceAll('/', '_') === m[2] ? 'se-' + m[1].replaceAll('/', '.') : null],
 ]
-const COVERS = /^\/(?:covers\/svg\/270x360\/(\d{8})\.svg|images\/covers\/([a-z0-9_-]+)\/[0-9a-f]{40}\/cover@2x\.jpg)$/
+const COVERS = /^\/(?:covers\/svg\/270x360\/(\d{8})\.svg|cache\/epub\/(\d+)\/images\/[A-Za-z0-9_-]+\.jpg)$/
 
 export const sources = () => {
     const state = { way: 'whole', asked: [], who: '', pause: 200 }

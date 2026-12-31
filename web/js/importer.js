@@ -5,7 +5,7 @@ import { db, save, files, adding, quietly } from './store.js'
 import { native } from './ui.js'
 import { mix } from './engine/style.js'
 import { fromRight } from './direction.js'
-import { signOf, wareBySign } from './shelf.js'
+import { signOf, wareBySign, pictureOf } from './shelf.js'
 
 const digest = async blob => {
     const edge = 1 << 16
@@ -109,8 +109,8 @@ const named = (book, ware) => {
 const makeCover = async (book, ware) => {
     let source = null, vector = false
     try {
-        // many files of Project Gutenberg have a cover that a program has made: then Recto draws one, as in Discover
-        const c = ware?.from === 'pg' && !ware.inside ? null : await book.cover()
+        // the same as in Discover: Standard Ebooks' for many books of Project Gutenberg, and none that a program has made: then Recto draws one
+        const c = ware?.art ? { url: pictureOf(ware) } : ware && !ware.real ? null : await book.cover()
         vector = !!c?.svg
         if (c) source = await loadImage(c.blob ?? c.url)
     } catch (e) { console.warn('cover', e) }
@@ -195,6 +195,27 @@ export const arrived = async (id, blob) => {
 
 // the mark at the end: Arabic ones drawn before each line took the direction of the whole are drawn again
 const words = b => b.title + '\n' + (b.author ?? '') + (fromRight(b.title) || fromRight(b.author) ? '\n←' : '')
+/** A free book whose cover was drawn although there is a real one, as up to 1.5: takes that one. Says whether it did.
+ *  `drawn` is missing on a book from another device, whose cover may still be the drawn one. */
+const betterCover = async b => {
+    const ware = b.cover && b.drawn !== false && wareBySign(b.free)
+    if (!ware || ware.from !== 'pg' || !ware.real) return false
+    let book
+    try {
+        if (!ware.art) {
+            const blob = await files.getBook(b.id)
+            if (!blob) return false // still elsewhere
+            book = await Epub.open(blob)
+        }
+        const cover = await makeCover(book ?? { metadata: b }, ware)
+        if (cover.drawn || db.books[b.id] !== b) return false // or deleted meanwhile
+        await files.putCover(b.id, cover.blob)
+        if (!db.books[b.id] && !adding.has(b.id)) { await files.remove(b.id); return false }
+        quietly(() => { Object.assign(b, { cover: Date.now(), w: cover.w, h: cover.h, color: cover.color, drawn: false, sharp: true }); delete b.drawnAs })
+        save()
+        return true
+    } catch (e) { console.warn('cover', e); return false } finally { book?.destroy() }
+}
 /**
  * Draws Recto's own covers again where it is needed: for a book with a new name, and once for those
  * from before 1.4, which had their title at the left. Says whether there was any.
@@ -203,6 +224,7 @@ export const renewCovers = async () => {
     const near = (d, i, c) => [1, 3, 5].every((at, k) => Math.abs(parseInt(c.slice(at, at + 2), 16) - d[i + k]) < 14)
     let any = false
     for (const b of Object.values(db.books)) {
+        if (await betterCover(b)) { any = true; continue }
         if (!b.cover || (b.drawn ? b.drawnAs === words(b) : b.drawn !== undefined || b.w !== 480 || b.h !== 720)) continue
         try {
             const drawnAs = words(b)

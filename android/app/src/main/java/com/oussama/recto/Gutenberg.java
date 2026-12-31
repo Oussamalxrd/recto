@@ -4,7 +4,7 @@ package com.oussama.recto;
 import android.content.Context;
 
 /** Books from Project Gutenberg, by the link on its own page of a book. It wants no program on its site but for what a reader asks for:
- *  one file for each tap on Get, and no covers. */
+ *  one file for each tap on Get, and the cover of a book the reader is looking at. */
 final class Gutenberg extends BookSource {
     Gutenberg(Context app) { super(app); }
     @Override String name() { return "Project Gutenberg"; }
@@ -13,5 +13,6 @@ final class Gutenberg extends BookSource {
     @Override boolean knows(String n) { return n.matches("pg\\d{1,6}"); }
     @Override String pathOf(String n) { return "/ebooks/" + n.substring(2) + ".epub3.images"; }
     @Override boolean leadsTo(String path, String n) { return path.matches("/cache/epub/" + n.substring(2) + "/" + n + "[a-z0-9-]*\\.epub"); }
-    @Override String coverOf(String n, String version) { return null; }
+    /** version: the name of the picture, which the list has only for a cover that somebody made and that isn't in the app. */
+    @Override String coverOf(String n, String version) { return version.matches("[A-Za-z0-9_-]{1,60}\\.jpg") ? "/cache/epub/" + n.substring(2) + "/images/" + version : null; }
 }

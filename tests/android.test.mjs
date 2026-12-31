@@ -324,17 +324,28 @@ test('BookSource.java', { skip, timeout: 120000 }, async t => {
         assert.equal((await hear(x => x.n === B && 'cover' in x)).cover, '')
         assert.deepEqual(fs.readdirSync(at('root', 'free-covers')), [A + '.svg'])
         place.state.way = 'whole'
-        const key = 'se-jane-austen.persuasion', sign = '0123456789'.repeat(4)
-        order('cover', key, sign)
+        const key = 'pg1342'
+        order('cover', key, 'cover.jpg')
         assert.equal((await hear(x => x.n === key && 'cover' in x)).cover, key + '.jpg')
-        assert.equal(asked.at(-1), `/images/covers/jane-austen_persuasion/${sign}/cover@2x.jpg`)
+        assert.equal(asked.at(-1), '/cache/epub/1342/images/cover.jpg')
         asked.length = 0
-        order('cover', key, '../../books') // no sign of a cover
-        order('cover', 'pg1342') // Project Gutenberg is asked for none
+        order('cover', 'pg1343', '../../books.jpg') // no name of a picture
+        order('cover', 'pg1343') // one that a program made
+        order('cover', 'se-jane-austen.persuasion') // in the app
         order('state')
         await hear(x => x.coming)
         assert.deepEqual(asked, [])
         said.length = 0
+    })
+    await t.test('covers: no more than 40 MB, and those go that were wanted longest ago', async () => {
+        const dir = at('root', 'free-covers'), old = (n, days) => { const d = new Date(Date.now() - days * 864e5); fs.utimesSync(path.join(dir, n), d, d) }
+        for (const [n, days] of [['hi20000001.svg', 3], ['hi20000002.svg', 9], ['hi20000003.svg', 6]]) { fs.writeFileSync(path.join(dir, n), Buffer.alloc(15 << 20)); old(n, days) }
+        old(A + '.svg', 20)
+        order('cover', A) // here already: only its date changes
+        await hear(x => x.n === A && 'cover' in x)
+        order('cover', 'pg1343', 'cover.jpg')
+        assert.equal((await hear(x => x.n === 'pg1343' && 'cover' in x)).cover, 'pg1343.jpg')
+        assert.deepEqual(fs.readdirSync(dir).sort(), [A + '.svg', 'hi20000001.svg', 'hi20000003.svg', 'pg1342.jpg', 'pg1343.jpg'])
     })
     await t.test('Project Gutenberg and Standard Ebooks: their own addresses, and where those lead', async () => {
         const host = `http://127.0.0.1:${server.address().port}`

@@ -1,10 +1,11 @@
 // Recto. Copyright (C) 2026 Oussamalxrd. SPDX-License-Identifier: AGPL-3.0-only
 // The free books on the screen: the Discover tab with a language, its genres and a search, two rows a day on Home, and the page of
 // a book, from where it is downloaded (free.js). Home asks no server for anything: its covers are in the app, on this device
-// already, or drawn. In Discover and on the page of a book those of Hindawi and Standard Ebooks come from their servers when they get
-// near the screen, and then stay on the device. Project Gutenberg is asked for none.
+// already, or drawn. Those of Standard Ebooks are all in the app, also for the same books from Project Gutenberg. In Discover and on
+// the page of a book the others come from the servers of Hindawi and Project Gutenberg when they get near the screen, and then stay on
+// the device for a while. Of Project Gutenberg only those that somebody made: what a program made there, Recto draws nicer.
 import { db, save, books, today } from './store.js'
-import { LANGUAGES, CATALOGUE, GUTENBERG, linkOf, wareOf, fold } from './shelf.js'
+import { LANGUAGES, CATALOGUE, GUTENBERG, linkOf, wareOf, pictureOf, fold } from './shelf.js'
 import { free, sourceOf } from './free.js'
 import { groundOf } from './importer.js'
 import { accountSheet } from './account.js'
@@ -45,16 +46,14 @@ const coverOf = (b, quiet) => {
     const el = h('div.cover' + (right(b) ? '.from-right' : ''), { style: { '--r': b.ratio, '--glow': 'none' } })
     const picture = src => {
         const img = h('img', { alt: '', decoding: 'async', src })
-        img.onerror = () => { here.delete(b.key); el.replaceChildren(drawn(b)); el.style.setProperty('--glow', 'none') }
+        img.onerror = () => { here.delete(b.key); el.replaceChildren(drawn(b)); el.style.setProperty('--glow', 'none'); wait() } // put away to make room
         el.replaceChildren(img)
         el.style.setProperty('--glow', `url("${src}")`)
     }
-    if (b.inside) picture(`img/shelf/${b.key}.webp`)
+    const wait = () => { if (b.asks && near) { el.dataset.n = b.key; el.picture = picture; if (!quiet) near.observe(el) } }
+    if (b.inside) picture(pictureOf(b))
     else if (here.has(b.key)) picture(here.get(b.key))
-    else {
-        el.append(drawn(b))
-        if (b.from !== 'pg' && near) { el.dataset.n = b.key; el.picture = picture; if (!quiet) near.observe(el) }
-    }
+    else { el.append(drawn(b)); wait() }
     return el
 }
 /** Android has fetched one: its name in the file system. It takes the place of the drawn one only when it can be shown. */
@@ -123,7 +122,7 @@ const LICENCE = {
 /** What has to be said about each source. */
 const SAYS = {
     pg: GUTENBERG,
-    se: 'The book and its cover come straight from Standard Ebooks. It is in the public domain in the United States. If you are somewhere else, check the law of your country before you get it.',
+    se: 'The book comes straight from Standard Ebooks, who also made the cover. It is in the public domain in the United States. If you are somewhere else, check the law of your country before you get it.',
     hi: 'The book and its cover come straight from Hindawi’s server. What you may do with them stands on Hindawi’s own pages in the book.',
 }
 const link = (label, text, url) => h('button.set-row', { type: 'button', onclick: () => { haptic(); openLink(url) } }, h('span', h('small', label), text), iconEl('right'))
@@ -136,6 +135,7 @@ export const warePage = b => {
         h('div.ware-facts', facts.map(([k, v]) => h('div', h('small', k), h('b', v)))),
         h('div.card', link('Source', sourceOf(b).name + (b.from === 'pg' && !b.volumes ? ` · No. ${b.key.slice(2)}` : ''), linkOf(b.key)), LICENCE[b.from] ? link('Licence', ...LICENCE[b.from]) : null),
         b.volumes ? h('p.quiet', `Its ${b.volumes.length} volumes are one book in your Library.`) : null,
+        b.art ? h('p.quiet', 'The cover here is the one of Standard Ebooks (CC0). The book itself is Project Gutenberg’s.') : null,
         h('p.quiet', SAYS[b.from])) })
     return s
 }

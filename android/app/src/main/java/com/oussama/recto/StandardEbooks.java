@@ -13,10 +13,6 @@ final class StandardEbooks extends BookSource {
     /** se-jane-austen.persuasion: the parts of its address there, with a dot between them. */
     @Override boolean knows(String n) { return n.length() < 180 && n.matches("se-[a-z0-9_-]+(\\.[a-z0-9_-]+){1,3}"); }
     @Override String pathOf(String n) { return "/ebooks/" + n.substring(3).replace('.', '/') + "/downloads/" + n.substring(3).replace('.', '_') + ".epub"; }
-    /** version: the sign of the cover, which changes with it. An old one is not found, and Recto's drawn cover stays. */
-    @Override String coverOf(String n, String version) {
-        if (!version.matches("[0-9a-f]{40}")) return null;
-        String[] part = n.substring(3).split("\\.");
-        return "/images/covers/" + String.join("_", part) + "/" + version + "/cover@2x.jpg";
-    }
+    /** All of its covers are in the app. */
+    @Override String coverOf(String n, String version) { return null; }
 }

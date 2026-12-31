@@ -18,7 +18,7 @@ test('every free book', () => {
     once(all.map(b => b.key))
     once(all.map(signOf))
     once(all.map(b => b.lang + '|' + fold(b.title) + '|' + fold(b.author)))
-    const known = new Set(['key', 'title', 'author', 'volumes', 'ratio', 'tint', 'cover'])
+    const known = new Set(['key', 'title', 'author', 'volumes', 'ratio', 'tint', 'cover', 'art'])
     for (const b of Object.values(LISTS).flat().flatMap(r => r.books)) for (const k of Object.keys(b)) assert.ok(known.has(k), `${b.key}: ${k}`) // nothing else goes into the app
     for (const b of all) {
         assert.match(b.key, { pg: /^pg[1-9]\d{0,5}$/, se: /^se-[a-z0-9_-]+(\.[a-z0-9_-]+){1,3}$/, hi: /^hi\d{8}$/ }[b.from], b.key) // as the Java classes want it
@@ -28,8 +28,8 @@ test('every free book', () => {
         assert.equal(wareOf(b.key), b)
         assert.equal(wareBySign(signOf(b)), b)
         assert.match(linkOf(b.key), /^https:\/\/(www\.gutenberg\.org|standardebooks\.org|www\.safahat\.org)\/[a-z0-9/_-]+$/)
-        assert.equal(!!b.cover, b.from === 'se', b.key)
-        if (b.cover) assert.match(b.cover, /^[0-9a-f]{40}$/)
+        if (b.cover) { assert.equal(b.from, 'pg'); assert.match(b.cover, /^[A-Za-z0-9_-]{1,60}\.jpg$/, b.key) } // as Gutenberg.java wants it
+        if (b.art) { assert.equal(b.art, 'se'); assert.ok(b.from === 'pg' && b.inside, b.key) }
     }
     for (const [lang, rows] of Object.entries(CATALOGUE)) {
         once(rows.map(r => r.id))
@@ -77,11 +77,13 @@ test('the small covers in the app: one for each book that says so, and no others
     const files = fs.readdirSync(new URL('../web/img/shelf', import.meta.url)).sort()
     assert.deepEqual(files, all.filter(b => b.inside).map(b => b.key + '.webp').sort())
     for (const b of all) {
-        assert.equal(b.inside, /^#[0-9a-f]{6}$/.test(b.tint ?? ''), b.key)
-        assert.ok(b.from !== 'hi' || !b.inside) // Hindawi's come from its own server only
+        assert.equal(b.inside || !!b.cover, /^#[0-9a-f]{6}$/.test(b.tint ?? ''), b.key)
+        assert.ok(!(b.inside && b.asks), b.key) // no server is asked for what is in the app
+        assert.equal(b.asks, b.from === 'hi' || !!b.cover, b.key)
+        assert.equal(b.real, b.inside || b.asks, b.key) // for the rest Recto draws one
+        if (b.from !== 'pg') assert.equal(b.inside, b.from === 'se', b.key) // all of Standard Ebooks', and Hindawi's from its own server only
     }
-    // Home asks no server, so what stands in the first places of a row has its cover here
-    assert.deepEqual(CATALOGUE.en.flatMap(r => r.books.slice(0, 12)).filter(b => b.from === 'se' && !b.inside).map(b => b.key), [])
+    assert.ok(wareOf('pg1342').art) // a book of Project Gutenberg that Standard Ebooks has too
 })
 
 test('volumes become one book, the same one every time', async () => {

@@ -2,6 +2,14 @@
 
 The section of a version becomes its release notes, which the app shows with the update. Its first line, if it has 30 characters or fewer, also stands on the card on Home.
 
+## 1.5.1
+
+Better covers
+
+- More than 200 free books show a painting on their cover, the one Standard Ebooks gave them, also when the book comes from Project Gutenberg. They work without the internet.
+- In the Android app, Discover also loads Project Gutenberg’s own covers, where there is a good one. Recto draws a cover only if nobody else has made one.
+- Free books in your Library get the better cover by themselves.
+
 ## 1.5
 
 Look Up and free books
