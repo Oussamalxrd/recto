@@ -4,11 +4,12 @@ The section of a version becomes its release notes, which the app shows with the
 
 ## 1.5.1
 
-Better covers
+Better covers, update notices
 
 - More than 200 free books show a painting on their cover, the one Standard Ebooks gave them, also when the book comes from Project Gutenberg. They work without the internet.
 - In the Android app, Discover also loads Project Gutenberg’s own covers, where there is a good one. Recto draws a cover only if nobody else has made one.
 - Free books in your Library get the better cover by themselves.
+- Recto can tell you about a new version while it is closed: it asks GitHub about once a day and shows one notification for each version. Turn it off under Settings, Notify Me About Updates.
 
 ## 1.5
 

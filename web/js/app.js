@@ -16,7 +16,7 @@ import { imageViewer } from './panels.js'
 import { searches } from './searches.js'
 import { READING_FONTS, fontFaceCSS } from './engine/style.js'
 import { icon } from './icons.js'
-import { update, whatsNew } from './update.js'
+import { update, whatsNew, openUpdate } from './update.js'
 import { missed, newer } from './news.js'
 import { vibration } from './vibration.js'
 import { colour } from './colour.js'
@@ -270,6 +270,17 @@ const app = {
         if (db.goals.on) streakPage()
     },
 
+    /** The notification about a new version was tapped. An open book makes room: installing closes Recto anyway. */
+    async updateFound() {
+        const quiet = async () => { while (this.busy) await new Promise(r => setTimeout(r, 50)) }
+        await quiet()
+        closeAll()
+        if (reader.book) await this.closeBook()
+        await quiet()
+        this.showTab('home')
+        openUpdate()
+    },
+
     /** A tap on the widget: the book at its page, or today's goal. An open book makes room. */
     async fromWidget(id) {
         const quiet = async () => { while (this.busy) await new Promise(r => setTimeout(r, 50)) }
@@ -434,7 +445,7 @@ const boot = async () => {
     await starter()
     app.refresh()
     // back to the page that was open; cleared first, so a book that breaks the page is not opened twice
-    const fresh = location.hash === '#fresh' // opened with a file, or by the ring on the widget
+    const fresh = location.hash === '#fresh' // opened with a file, by the ring on the widget or by the notification about a new version
     const last = !fresh && db.books[db.open] ? db.open : null
     db.open = null
     if (location.hash) history.replaceState(null, '', location.pathname + location.search)
@@ -475,8 +486,9 @@ globalThis.recto = {
     volume: dir => reader.flip(dir),
     pause,
     brightness: phoneBrightness,
-    posting: (allowed, asked) => notification.answer(allowed, asked),
+    posting: (kind, allowed, asked) => notification.answer(kind, allowed, asked),
     goalReached: () => app.goalReached(),
+    updateFound: () => app.updateFound(),
     widget: { book: id => app.fromWidget(id), goal: () => app.fromWidget() },
     update: state => update.set(state),
     status: s => phoneBar.tell(s),

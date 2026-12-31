@@ -37,7 +37,7 @@ import java.util.regex.Pattern;
 
 /**
  * Updates from this app's GitHub releases: the newest asset named Recto-x.y.apk.
- * Looked up when the app opens, at most every six hours, or by hand in Settings.
+ * Looked up when the app opens, at most every six hours, by hand in Account, and about once a day while it is closed (UpdateNote.java).
  * The file is only installed when it is this app, newer, and signed with the same key.
  * Android asks to confirm the first time; after that it may update without asking.
  * What was found is written down: the offer has to be there at every start, not only after a look at GitHub.
@@ -114,19 +114,31 @@ final class Updater {
         if (System.currentTimeMillis() - prefs.getLong("updateCheck", 0) > EVERY) check(false);
     }
 
-    synchronized void check(boolean asked) {
-        if (busy) return;
+    /** answered: GitHub said something. version is the newest one if it is newer than this, else null. */
+    interface Found { void found(boolean answered, String version); }
+
+    void check(boolean asked) { check(asked, (answered, version) -> { }); }
+    /** Without anybody watching. */
+    void look(Found then) { check(false, then); }
+
+    private synchronized void check(boolean asked, Found then) {
+        if (busy) { then.found(false, null); return; }
         busy = true;
         if (asked) tell("checking", null, null);
         io.execute(() -> {
+            boolean answered = false;
             try {
                 find(new JSONArray(get(server("https://api.github.com") + "/repos/" + REPO + "/releases?per_page=20")), installed());
                 remember();
                 tell(version == null ? "latest" : "available", null, null);
+                answered = true;
             } catch (Exception e) {
                 Log.w(TAG, "update check", e);
                 if (asked) tell("failed", "message", e instanceof JSONException ? "GitHub sent something unreadable" : reason(e));
-            } finally { busy = false; }
+            }
+            String found = version;
+            busy = false;
+            then.found(answered, found);
         });
     }
 
@@ -167,6 +179,9 @@ final class Updater {
         return app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName;
     }
 
+    /** Later was tapped. */
+    synchronized void later() { UpdateNote.settled(app, version); }
+
     /** Android's one-time switch "Allow from this source". */
     boolean allowed() { return app.getPackageManager().canRequestPackageInstalls(); }
     static Intent allowScreen(Context c) {
@@ -176,6 +191,7 @@ final class Updater {
     synchronized void install() {
         if (busy || url == null) return;
         busy = true;
+        UpdateNote.settled(app, version);
         tell("downloading", "percent", 0);
         io.execute(() -> {
             File apk = new File(app.getCacheDir(), "update.apk");
@@ -286,11 +302,16 @@ final class Updater {
         }
     }
 
-    /** Android's answer: ask the person to confirm, or say what went wrong. */
+    /** Android's answer: ask the person to confirm, or say what went wrong. And the first word to a new version: nothing is left to tell of it. */
     public static class Receiver extends BroadcastReceiver {
         @Override
         @SuppressWarnings("deprecation")
         public void onReceive(Context c, Intent i) {
+            if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) {
+                if (of(c).version == null) UpdateNote.drop(c); // else a still newer one waits
+                UpdateNote.plan(c);
+                return;
+            }
             Updater u = of(c);
             int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
             if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {

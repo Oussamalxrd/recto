@@ -5,11 +5,11 @@ import { system } from './system.js'
 import { sync } from './sync/sync.js'
 import { clearLog } from './sync/state.js'
 import { LEVELS, vibration } from './vibration.js'
-import { notification } from './notification.js'
+import { notification, updateNote } from './notification.js'
 import { hues } from './colour.js'
 import { appIcon, iconRow } from './appicon.js'
 import { whatsNew } from './update.js'
-import { trial } from './trial.js'
+import { trial, off } from './trial.js'
 import { openLink } from './reader.js'
 import { dictionariesPage } from './dictionaries.js'
 import { phoneBar, TOP, TOP_NOTE, READING } from './topbar.js'
@@ -70,6 +70,24 @@ const notificationRow = () => {
     return row
 }
 
+/** Likewise. On from the start, but a phone that was never asked, or said no, lets nothing through: then the row says so. */
+const updateNoteRow = () => {
+    if (!updateNote.possible) return null
+    const name = 'Notify Me About Updates'
+    if (off) return h('div.card', h('div.set-row', h('span', name), h('em', 'Off')))
+    const said = h('small'), flip = toggle(updateNote.on, on => { updateNote.want(on); show() }, name)
+    const show = () => { said.textContent = updateNote.blocked ? 'Recto isn’t allowed to send notifications yet. Turn this on to allow them.' : 'When a new version of Recto is ready' }
+    const row = h('div.set-row', h('span', name, said), flip)
+    const follow = () => {
+        if (!row.isConnected) return system.removeEventListener('posting', follow)
+        flip.set(updateNote.on)
+        show()
+    }
+    system.addEventListener('posting', follow)
+    show()
+    return h('div.card', row)
+}
+
 /** The rows of free books on Home, and in which languages they come. */
 const freeRows = (refresh, go) => {
     if (!free.possible) return null
@@ -108,6 +126,7 @@ export const settingsPage = (refresh, go) => {
         barRows(),
         freeRows(refresh, go),
         vibrationRow(),
+        updateNoteRow(),
         h('h4', 'Reading Goals'),
         h('div.card', sw('Reading Goals', 'Count minutes, streaks and finished books', goals, 'on', on => {
             if (note) note.hidden = !on

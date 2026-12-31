@@ -36,6 +36,7 @@ export const update = new class extends EventTarget {
     later() {
         db.later = { v: this.version, t: Date.now() }
         save()
+        native?.laterUpdate?.() // no notification about it either
         this.#tell()
     }
     install() {
@@ -94,6 +95,9 @@ const notes = () => {
     s.panel.append(offer(h('div.foot-bar'), said => [update.state === 'available' ? null : said, pill('wide.main'),
         update.working ? null : h('button.wide.plain', { type: 'button', onclick: () => { haptic(); s.close(); update.later() } }, 'Later')]))
 }
+
+/** The notification was tapped. Taken back meanwhile, or installed: then GitHub says so. */
+export const openUpdate = () => update.offered ? notes() : native.checkUpdate()
 
 /** The card at the top of Home. */
 export const updateCard = () => offer(h('div.notice.offer'), said => [

@@ -114,6 +114,7 @@ public class RectoActivity extends Activity {
     private boolean wantsInstall, visiting;
     private Drive drive;
     private GoalNote goal;
+    private Posting posting;
     private Photo photo;
     private java.util.function.Consumer<JSONObject> dictionaries, free;
 
@@ -151,7 +152,7 @@ public class RectoActivity extends Activity {
         // Coming back from the recent apps starts with the old intent again: a tap on the notification or the widget is long over.
         boolean old = (state != null || (by.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) && isTap(by);
         holdSplash();
-        createWebView(!bringsFiles(by) && (old || !Widget.GOAL.equals(by.getAction())));
+        createWebView(!bringsFiles(by) && (old || !Widget.GOAL.equals(by.getAction()) && !UpdateNote.OPEN.equals(by.getAction())));
         barsNight = isNight();
         styleBars();
         ownBar = Build.VERSION.SDK_INT >= 30 && prefs.getBoolean("ownBar", false); // before the page can say so, or the phone's bar would show first
@@ -171,13 +172,15 @@ public class RectoActivity extends Activity {
             @Override public void reply(int call, int status, String text) { js("recto.drive.reply(" + call + "," + status + "," + JSONObject.quote(text) + ")"); }
             @Override public void progress(int call, double done) { js("recto.drive.progress(" + call + "," + done + ")"); }
         });
-        goal = new GoalNote(this, prefs, (allowed, answered) -> js("recto.posting(" + allowed + "," + answered + ")"));
+        goal = new GoalNote(this);
+        posting = new Posting(this, prefs, (kind, allowed, answered) -> js("recto.posting('" + kind + "'," + allowed + "," + answered + ")"));
+        io.execute(() -> UpdateNote.plan(getApplicationContext()));
         photo = new Photo(this, io, code -> main.post(() -> call(code)));
         if (!old) take(by);
     }
 
     private static boolean isTap(Intent i) {
-        return GoalNote.OPEN.equals(i.getAction()) || Widget.BOOK.equals(i.getAction()) || Widget.GOAL.equals(i.getAction());
+        return GoalNote.OPEN.equals(i.getAction()) || UpdateNote.OPEN.equals(i.getAction()) || Widget.BOOK.equals(i.getAction()) || Widget.GOAL.equals(i.getAction());
     }
 
     /** Nothing half-built on screen: the splash stays until the shelf or the open page is complete. */
@@ -206,7 +209,7 @@ public class RectoActivity extends Activity {
         web.onPause();
         resumed = false;
         watchStatus(false);
-        goal.onPause();
+        posting.onPause();
         getContentResolver().unregisterContentObserver(brightnessWatch);
         getSystemService(DisplayManager.class).unregisterDisplayListener(displayWatch);
     }
@@ -223,7 +226,7 @@ public class RectoActivity extends Activity {
         getSystemService(DisplayManager.class).registerDisplayListener(displayWatch, main);
         getContentResolver().registerContentObserver(Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS), false, brightnessWatch);
         tellBrightness(); // changed meanwhile, or just allowed
-        goal.onResume();
+        posting.onResume();
         io.execute(() -> Widget.look(getApplicationContext()));
         if (wantsInstall && Updater.of(this).allowed()) Updater.of(this).install();
         wantsInstall = false;
@@ -647,6 +650,10 @@ public class RectoActivity extends Activity {
                 setIntent(new Intent(this, RectoActivity.class));
                 call("recto.goalReached()");
                 return;
+            case UpdateNote.OPEN:
+                setIntent(new Intent(this, RectoActivity.class));
+                call("recto.updateFound()");
+                return;
             case Widget.BOOK:
                 String id = intent.getStringExtra(Widget.ID);
                 setIntent(new Intent(this, RectoActivity.class));
@@ -690,7 +697,7 @@ public class RectoActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int request, String[] names, int[] results) {
         super.onRequestPermissionsResult(request, names, results);
-        if (request == GoalNote.ASK) goal.onAnswer();
+        if (request == Posting.ASK) posting.onAnswer();
     }
 
     private void copyIn(List<Uri> uris, boolean open) {
@@ -954,11 +961,21 @@ public class RectoActivity extends Activity {
             return go;
         }
 
-        /** The notification when the goal is reached. askToPost() is answered through recto.posting(). */
         @JavascriptInterface
-        public boolean canPost() { return goal.allowed(); }
+        public void laterUpdate() { Updater.of(RectoActivity.this).later(); }
+
+        /** The notification about a new version: the reader's wish, on until they turn it off. */
         @JavascriptInterface
-        public void askToPost() { main.post(() -> goal.ask()); }
+        public boolean updateNote() { return UpdateNote.wanted(getApplicationContext()); }
+        @JavascriptInterface
+        public void setUpdateNote(boolean on) { UpdateNote.want(getApplicationContext(), on); }
+
+        /** Whether the phone lets Recto post, "goals" or "updates". askToPost() is answered through recto.posting(). */
+        @JavascriptInterface
+        public boolean canPost(String kind) { return Posting.allowed(RectoActivity.this, kind); }
+        @JavascriptInterface
+        public void askToPost(String kind) { main.post(() -> posting.ask(kind)); }
+        /** The notification when the goal is reached. */
         @JavascriptInterface
         public void postGoal(String title, String text, int color) { goal.show(title, text, color); }
         @JavascriptInterface
