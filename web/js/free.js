@@ -44,7 +44,10 @@ export const free = {
     /** The languages there are books in: none in an app that can't fetch any. */
     languages: shelves,
     possible: shelves.length > 0,
-    get on() { return db.prefs.freeBooks ?? true },
+    /** Whether there is anything to see of them: the reader can switch Discover off. What is on its way comes all the same. */
+    get shown() { return free.possible && db.prefs.discover !== false },
+    /** The rows on Home. */
+    get on() { return free.shown && (db.prefs.freeBooks ?? true) },
     /** The book in the library. Sources make their files anew now and then, so the file itself says nothing. */
     own,
     /** How much of it is here, while it comes; otherwise undefined. */

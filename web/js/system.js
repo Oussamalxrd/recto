@@ -9,6 +9,8 @@ const wanted = () => native ? native.night() : root.dataset.theme ? root.dataset
 
 class System extends EventTarget {
     dark = wanted()
+    /** The language Recto speaks with the reader. For now that is the phone's; one of Recto's own would be asked for here and nowhere else. */
+    get language() { return navigator.language }
     set(dark) {
         const changed = dark !== this.dark
         this.dark = dark

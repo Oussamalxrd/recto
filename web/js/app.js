@@ -46,23 +46,32 @@ const app = {
     refresh() {
         drawHome()
         drawLibrary()
-        if ($('#discover').firstChild) drawDiscover()
+        if (free.shown && $('#discover').firstChild) drawDiscover()
         if ($('#search').firstChild) $('#search').refresh()
     },
 
     showTab(name) {
         const old = this.tab
-        const names = Object.keys(TABS)
+        const names = tabs()
         $('.tabbar').style.setProperty('--i', names.indexOf(name))
         for (const b of document.querySelectorAll('.tabbar button')) b.setAttribute('aria-selected', b.dataset.tab === name)
         if (old === name) return name === 'discover' && discoverBack(true) || glide($('#' + name), 0)
         endSelect(true)
         this.tab = name
-        for (const n of names) $('#' + n).hidden = n !== name
+        for (const n of Object.keys(TABS)) $('#' + n).hidden = n !== name
         draw[name]()
         const el = $('#' + name)
         move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' }).finished.then(a => a.cancel()).catch(() => {})
         this.tellNews()
+    },
+
+    /** The reader has switched Discover on or off in Settings, or Recto has just started. */
+    drawTabs() {
+        const names = tabs(), bar = $('.tabbar')
+        for (const b of bar.querySelectorAll('button')) b.hidden = !names.includes(b.dataset.tab)
+        bar.style.setProperty('--n', names.length)
+        if (names.includes(this.tab)) bar.style.setProperty('--i', names.indexOf(this.tab))
+        else this.showTab('home')
     },
 
     /** "What's New" opens once after an update, over Home and never over anything else. Until then the version before stays noted. */
@@ -375,10 +384,9 @@ const bars = style => {
 document.head.append(h('style', READING_FONTS.filter(f => f !== 'original').map(fontFaceCSS).join('\n')
     + fontFaceCSS('display')))
 
-const TABS = { home: ['homeFill', 'Home'], library: ['tabLibrary', 'Library'], ...free.possible && { discover: ['tabDiscover', 'Discover'] }, search: ['tabSearch', 'Search'] }
-$('.tabbar').style.setProperty('--n', Object.keys(TABS).length)
+const TABS = { home: ['homeFill', 'Home'], library: ['tabLibrary', 'Library'], discover: ['tabDiscover', 'Discover'], search: ['tabSearch', 'Search'] }
+const tabs = () => Object.keys(TABS).filter(n => n !== 'discover' || free.shown)
 for (const b of document.querySelectorAll('.tabbar button')) {
-    if (!TABS[b.dataset.tab]) { b.remove(); continue }
     const [ic, label] = TABS[b.dataset.tab]
     b.innerHTML = icon(ic) + `<span>${label}</span>`
     b.addEventListener('click', () => { haptic(); app.showTab(b.dataset.tab) })
@@ -443,6 +451,7 @@ const boot = async () => {
     phoneBar.start()
     system.addEventListener('change', () => reader.book || bars())
     await starter()
+    app.drawTabs()
     app.refresh()
     // back to the page that was open; cleared first, so a book that breaks the page is not opened twice
     const fresh = location.hash === '#fresh' // opened with a file, by the ring on the widget or by the notification about a new version

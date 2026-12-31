@@ -4,8 +4,12 @@ The section of a version becomes its release notes, which the app shows with the
 
 ## 1.5.4
 
-New versions show up sooner
+New covers, smoother Discover
 
+- The 240 books from thahabi.org have covers of their own now, drawn by Recto after old bindings: green for the Quran, blue for hadith, and four more for law and belief, history and lives, language and poetry, heart and character. The ones in your Library get theirs too, unless the book brings its own.
+- Their row is called Classical Heritage. It stands further up under Arabic, and about once a week it is on Home, if you have Arabic books there.
+- Changing the language in Discover is smooth: the old books stay until the new ones are there, and each language keeps its place.
+- Settings has a group for Discover. Choose the language it opens in, or hide Discover altogether. Books in your Library always stay.
 - Recto looks for a new version when you start it, if it last did more than 5 minutes ago, and when you come back to it after more than an hour. Before, it waited six hours.
 - While it is closed, it now looks about every hour, less often if Android saves battery. Before, it was about once a day. You still get one notification for each version, and you can turn it off under Settings, Notify Me About Updates.
 

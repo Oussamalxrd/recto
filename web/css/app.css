@@ -272,12 +272,19 @@ section { margin-bottom: 30px; }
 .wares .shelf .ware-cell, .shelf.wares .ware-cell { width: 100%; }
 .shelf.wares { grid-template-columns: repeat(auto-fill, minmax(max(88px, min(33.3% - 14 * var(--u), 132 * var(--u))), 1fr)); gap: calc(24 * var(--u)) calc(18 * var(--u)); }
 /* the drawn cover of importer.js in letters: --s, --on and all lengths in hundredths of its width */
-.cover:has(> .lettered) { container-type: inline-size; }
+.cover.worded { container-type: inline-size; }
 .bare.lettered { display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 0; color: var(--on); font: 700 calc(var(--s) * 1cqw)/1.18 var(--serif); }
 .lettered::after { inset: 5.4cqw; border-width: max(.5px, .3cqw); }
 .lettered b { display: block; max-width: 80cqw; padding-top: 16cqw; font-weight: 700; overflow-wrap: anywhere; }
 .lettered span { max-width: 80cqw; padding-bottom: 27cqw; font-size: min(7.5cqw, var(--s) * .8cqw); font-weight: 500; line-height: 1.2; opacity: .66; }
 .lettered:dir(rtl) { line-height: 1.5; }
+.cover img.over { position: absolute; inset: 0; background: none; }
+/* the cover of a book of thahabi.org (heritage.js): the words on a ground that all of its kind share. They are set four times as large
+   and made smaller again, because a web view lets no letter be smaller than 8 pixels */
+.heritage { position: relative; height: 100%; border-radius: inherit; overflow: hidden; color: var(--on); background: center / 100% 100%; text-align: center; white-space: nowrap; }
+.heritage > * { position: absolute; left: 50%; transform: translate(-50%, -50%) scale(.25); font: 700 calc(var(--s) * 4cqw)/1.35 Amiri, serif; }
+.heritage b { top: 46%; }
+.heritage span { top: 83.7%; font-weight: 400; }
 .ware-cell .ware-spin { position: absolute; inset: 0; display: none; place-items: center; border-radius: 3px; background: rgba(0,0,0,.45); }
 .ware-spin::before { content: ""; width: 38px; height: 38px; border-radius: 50%; background: conic-gradient(#fff calc(var(--p) * 1turn), rgba(255,255,255,.34) 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px)); mask: radial-gradient(closest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px)); }
 .ware-cell.coming .ware-spin { display: grid; }
@@ -398,12 +405,28 @@ section { margin-bottom: 30px; }
 #discover section { margin: 0; }
 #discover .band { padding: 0; background: none; }
 #discover .band .sec-head { padding-top: calc(22 * var(--u)); }
-#discover .strip-row { padding-top: calc(14 * var(--u)); }
+/* each has its height before its covers are there: the tallest one, title and author, and the room round them. A language that comes
+   back wakes its rows one by one, or they would all be laid out in one go */
+#discover .strip-row { padding-top: calc(14 * var(--u)); min-height: calc(122 * var(--u) * var(--tall) + 51 * var(--u) + 39 * var(--t)); }
+#discover .strip-row.asleep { content-visibility: hidden; }
+/* one language: the next one is laid out unseen, then they fade into each other. All lie in one place, so nothing has to be laid out anew
+   when they change. Only the shown one can be touched, because the others lie behind it: pointer-events would be inherited, and switching it
+   means a new look at every cover */
+.results { display: grid; grid-template-columns: minmax(0, 1fr); isolation: isolate; }
+.probe { position: absolute; visibility: hidden; white-space: nowrap; }
+.pane { grid-area: 1 / 1; align-self: start; will-change: opacity; }
+.pane:is(.coming, .going) { z-index: -1; }
+.pane.coming { opacity: 0; } /* and not painted */
+.pane.coming.ready { opacity: .002; } /* painted, one picture before the fade begins */
+/* locked, not taken out: what is laid out once and where its rows stand is kept, and costs nothing */
+.pane.resting, .finding .pane { content-visibility: hidden; }
+/* what is far from the screen isn't painted. Its height is known: a head, and the strip below it */
+.pane > .band { content-visibility: auto; contain-intrinsic-height: auto calc(122 * var(--u) * var(--tall) + 75 * var(--u) + 86 * var(--t)); }
 .lang-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; padding: 3px calc(var(--mr) - 12 * var(--u)) 3px calc(var(--ml) - 12 * var(--u)); }
 .lang-chips button { flex: none; min-height: 40px; padding: 0 15px; border-radius: 20px; background: var(--fill); font-size: 14.5px; font-weight: 600; transition: background-color .2s, color .2s; }
 .lang-chips [aria-checked=true] { background: var(--main); color: var(--on-main); }
 .finding .lang-chips { display: none; }
-#discover .results > .rows { margin: 12px calc(var(--mr) - 6 * var(--u)) 0 calc(var(--ml) - 6 * var(--u)); }
+#discover .hits .rows { margin: 12px calc(var(--mr) - 6 * var(--u)) 0 calc(var(--ml) - 6 * var(--u)); }
 .ware-row .opens { flex: 1; min-width: 0; display: flex; align-items: center; gap: 15px; }
 .ware-row .cover { width: 48px; flex: none; }
 .night #app .ware-row .cover::before { display: none; }

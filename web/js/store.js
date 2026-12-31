@@ -18,7 +18,8 @@ const DEFAULTS = {
         brightness: null, bothMargins: false, volumeKeys: false, hyphenate: true, keepAwake: true, askedBrightness: false,
         vibration: 'medium', goalNote: false, colour: 'blue', widgetPercent: true, widgetBackground: 'pure',
         topBar: 'phone', readingBar: 'none', batteryPercent: true,
-        freeBooks: null, freeLanguages: null, freeLanguage: null, // null until the reader chooses, see discover.js
+        discover: true, discoverLanguage: 'auto', // the tab, and the language it opens in. Up to 1.5.3 `freeLanguage` was the one used last: no longer read
+        freeBooks: null, freeLanguages: null, // null until the reader chooses, see discover.js
         freeHow: false, // the steps for thahabi.org have been shown
         sort: 'recent', sorts: {}, view: 'grid', guideDim: 'medium', lastColor: 'yellow',
     },

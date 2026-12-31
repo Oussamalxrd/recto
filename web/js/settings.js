@@ -14,8 +14,8 @@ import { openLink } from './reader.js'
 import { dictionariesPage } from './dictionaries.js'
 import { phoneBar, TOP, TOP_NOTE, READING } from './topbar.js'
 import { free } from './free.js'
-import { homeLanguages } from './discover.js'
-import { LANGUAGES } from './shelf.js'
+import { homeLanguages, languageChosen } from './discover.js'
+import { LANGUAGES, openingLanguage } from './shelf.js'
 import { h, iconEl, haptic, confirm, toast, toggle, segmented, pickRow, native } from './ui.js'
 
 // "Modify system settings" is given and taken back on Android's own screen
@@ -88,25 +88,36 @@ const updateNoteRow = () => {
     return h('div.card', row)
 }
 
-/** The rows of free books on Home, and in which languages they come. */
-const freeRows = (refresh, go) => {
+/** Discover: whether it is there, the language it opens in, and its rows on Home with theirs. */
+const discoverRows = (refresh, go, tabs) => {
     if (!free.possible) return null
     const said = h('small'), show = () => { said.textContent = homeLanguages().map(l => LANGUAGES[l]).join(', ') || 'None' }
-    const languages = h('button.set-row', { type: 'button', hidden: !free.on, onclick: () => go('Languages', () => h('div.pad',
+    const languages = h('button.set-row', { type: 'button', onclick: () => go('Languages on Home', () => h('div.pad',
         h('div.card', free.languages.map(l => h('div.set-row', h('span', LANGUAGES[l]), toggle(homeLanguages().includes(l), v => {
             const now = homeLanguages()
             db.prefs.freeLanguages = free.languages.filter(x => x === l ? v : now.includes(x))
             save()
             refresh()
         }, LANGUAGES[l])))),
-        h('p.quiet', 'The free books on Home come in these languages. In Discover you find all of them.'))) }, h('span', 'Languages', said), iconEl('right'))
+        h('p.quiet', 'The free books on Home come in these languages. In Discover you find all of them.'))) }, h('span', 'Languages on Home', said), iconEl('right'))
     show()
-    return h('div.card', h('div.set-row', h('span', 'Free Books on Home', h('small', 'Two rows a day, below your goal.')),
-        toggle(free.on, v => { db.prefs.freeBooks = v; languages.hidden = !v; save(); refresh() }, 'Free Books on Home')), languages)
+    const { prefs } = db, automatic = LANGUAGES[openingLanguage('auto', system.language)]
+    const language = pickRow('Language', [['auto', 'Automatic'], ...Object.entries(LANGUAGES)], () => prefs.discoverLanguage in LANGUAGES ? prefs.discoverLanguage : 'auto',
+        id => { prefs.discoverLanguage = id; languageChosen(); save(); refresh() }, `Discover opens in this language. Automatic is the language of your ${native ? 'phone' : 'browser'}, or English if there are no books in it. Now that is ${automatic}.`)
+    const onHome = h('div.set-row', h('span', 'Free Books on Home', h('small', 'Two rows a day, below your goal.')),
+        toggle(prefs.freeBooks ?? true, v => { prefs.freeBooks = v; look(); save(); refresh() }, 'Free Books on Home'))
+    /** What doesn't count at the moment isn't there. */
+    const look = () => {
+        language.hidden = onHome.hidden = !free.shown
+        languages.hidden = !free.on
+    }
+    look()
+    return [h('h4', 'Discover'), h('div.card', h('div.set-row', h('span', 'Show Discover', h('small', 'Free books, in a tab and on Home. Those in your Library always stay.')),
+        toggle(free.shown, v => { prefs.discover = v; look(); save(); tabs?.(); refresh() }, 'Show Discover')), language, onHome, languages)]
 }
 
-/** `go` leads to a page behind this one. */
-export const settingsPage = (refresh, go) => {
+/** `go` leads to a page behind this one, `tabs` draws the tab bar again. */
+export const settingsPage = (refresh, go, tabs) => {
     const { prefs, goals } = db
     const sw = (label, sub, obj, key, after) => h('div.set-row', h('span', label, sub ? h('small', sub) : null),
         toggle(!!obj[key], v => { obj[key] = v; save(); after?.(v) }, label))
@@ -124,9 +135,9 @@ export const settingsPage = (refresh, go) => {
             native?.widget ? sw('Percentage in Widget', null, prefs, 'widgetPercent') : null,
             native?.widget ? backgroundRow() : null),
         barRows(),
-        freeRows(refresh, go),
         vibrationRow(),
         updateNoteRow(),
+        discoverRows(refresh, go, tabs),
         h('h4', 'Reading Goals'),
         h('div.card', sw('Reading Goals', 'Count minutes, streaks and finished books', goals, 'on', on => {
             if (note) note.hidden = !on

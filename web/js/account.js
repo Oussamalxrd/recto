@@ -110,7 +110,7 @@ const front = (go, again) => {
         on || !available ? null : h('p.hint', 'Everything is kept in a “Recto” folder in your own Google Drive. Recto can only see the files it put there itself.'),
         on || native ? h('div.card', on ? syncRow(go) : off ? h('div.set-row', iconEl('sync'), h('span', 'Sign-in and Sync'), h('em', 'Off')) : null, updatesRow()) : null,
         off ? h('p.hint', 'This is Recto Test, for trying out what comes next. Sign-in, sync and updates are switched off in it. Your books here stay in this app, and your real Recto isn’t touched.') : null,
-        h('div.card', row('gear', 'Settings', () => go('Settings', () => settingsPage(() => app.refresh(), go))), row('info', 'About', () => go('About', aboutPage))),
+        h('div.card', row('gear', 'Settings', () => go('Settings', () => settingsPage(() => app.refresh(), go, () => app.drawTabs()))), row('info', 'About', () => go('About', aboutPage))),
         on ? h('div.card', h('button.set-row', { type: 'button', onclick: async () => {
             if (!await confirm('Sign out?', 'Books on this device stay. Books that are only in Google Drive leave the shelf until you sign in again.', 'Sign Out')) return
             toast('Signing out…')

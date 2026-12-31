@@ -6,6 +6,7 @@ import { native } from './ui.js'
 import { mix } from './engine/style.js'
 import { fromRight } from './direction.js'
 import { signOf, wareBySign, pictureOf, isFor } from './shelf.js'
+import { groundPicture, heritagePicture } from './heritage.js'
 
 const digest = async blob => {
     const edge = 1 << 16
@@ -32,8 +33,9 @@ export const groundOf = title => {
     return GROUNDS[n % GROUNDS.length]
 }
 
-/** The cover for a book that comes without one: title and author in the middle of a thin frame. */
-const drawCover = async ({ title, author }) => {
+/** The cover for a book that comes without one: title and author in the middle of a thin frame, or as in Discover for one of thahabi.org. */
+const drawCover = async ({ title, author }, ware) => {
+    if (ware?.kind) return heritagePicture({ title, author }, ware.kind, await loadImage(groundPicture(ware.kind)))
     await document.fonts.load('700 40px "Recto Display"').catch(() => {})
     const W = 480, H = 720, ROOM = 380
     const c = new OffscreenCanvas(W, H), x = c.getContext('2d')
@@ -111,7 +113,7 @@ const makeCover = async (book, ware) => {
     try {
         // the same as in Discover: Standard Ebooks' for many books of Project Gutenberg, one of Recto's own with a painting, and none that a
         // program has made or that isn't for everyone's eyes (`plain`): then Recto draws one
-        const c = ware?.art ? { url: pictureOf(ware) } : ware && !ware.real ? null : await book.cover()
+        const c = ware?.art ? { url: pictureOf(ware) } : ware && !ware.real && !ware.kind ? null : await book.cover()
         vector = !!c?.svg
         if (c) source = await loadImage(c.blob ?? c.url)
     } catch (e) { console.warn('cover', e) }
@@ -127,12 +129,13 @@ const makeCover = async (book, ware) => {
         x.fillRect(0, 0, w, h)
         x.imageSmoothingQuality = 'high'
         x.drawImage(source, 0, 0, w, h)
-    } else canvas = await drawCover(book.metadata)
+    } else canvas = await drawCover(book.metadata, ware)
     return { blob: await canvas.convertToBlob({ type: 'image/webp', quality: .86 }), w: canvas.width, h: canvas.height, color: accent(canvas), drawn }
 }
 
-/** Whether a cover is one that Recto has put in the place of the source's, for `look` on the book. On this device only: another one may still have the old. */
-const lookOf = ware => ware?.art === 'painting' ? 'painting' : ware?.plain ? 'plain' : undefined
+/** Whether a cover is one that Recto has put in the place of the source's, for `look` on the book. On this device only: another one may still have the old.
+ *  heritage: looked at since the books of thahabi.org have covers of their own (1.5.4), whether it got one of those or the one in its file. */
+const lookOf = ware => ware?.art === 'painting' ? 'painting' : ware?.plain ? 'plain' : ware?.kind ? 'heritage' : undefined
 
 /** Returns { id, isNew } or throws with a message fit for the reader. ware: the free book it is, if it came from Discover. */
 export const addBook = async (blob, name = '', keep, ware) => {
@@ -201,7 +204,7 @@ export const arrived = async (id, blob) => {
 // the mark at the end: Arabic ones drawn before each line took the direction of the whole are drawn again
 const words = b => b.title + '\n' + (b.author ?? '') + (fromRight(b.title) || fromRight(b.author) ? '\n←' : '')
 /** A free book whose cover was drawn although there is a real one, as up to 1.5: takes that one. And one whose cover Recto has replaced since
- *  1.5.2 (`look`) takes the new one. Says whether it did. `drawn` is missing on a book from another device, whose cover may still be the drawn one. */
+ *  1.5.2 (`look`) takes the new one, one of thahabi.org too. Says whether it did. `drawn` is missing on a book from another device, whose cover may still be the drawn one. */
 const betterCover = async b => {
     const ware = b.cover && wareBySign(b.free), look = lookOf(ware)
     if (!ware || (look ? b.look === look : b.drawn === false || ware.from !== 'pg' || !ware.real)) return false
@@ -213,7 +216,7 @@ const betterCover = async b => {
             book = await Epub.open(blob)
         }
         const cover = await makeCover(book ?? { metadata: b }, ware)
-        if (cover.drawn && !ware.plain || db.books[b.id] !== b) return false // or deleted meanwhile
+        if (cover.drawn && !ware.plain && !ware.kind || db.books[b.id] !== b) return false // or deleted meanwhile
         await files.putCover(b.id, cover.blob)
         if (!db.books[b.id] && !adding.has(b.id)) { await files.remove(b.id); return false }
         quietly(() => { Object.assign(b, { cover: Date.now(), w: cover.w, h: cover.h, color: cover.color, drawn: cover.drawn, sharp: true, look }); if (cover.drawn) b.drawnAs = words(b); else delete b.drawnAs })
@@ -245,7 +248,7 @@ export const renewCovers = async () => {
             }
             let blob, color
             if (was) {
-                const n = await drawCover(b)
+                const n = await drawCover(b, wareBySign(b.free))
                 blob = await n.convertToBlob({ type: 'image/webp', quality: .86 })
                 color = accent(n)
             }

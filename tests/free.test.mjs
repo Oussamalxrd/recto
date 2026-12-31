@@ -5,7 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { LISTS } from '../web/js/freelist.js'
-import { CATALOGUE, LANGUAGES, SOURCES, linkOf, wareOf, wareBySign, signOf, ownedIn, isFor, fold } from '../web/js/shelf.js'
+import { CATALOGUE, LANGUAGES, SOURCES, linkOf, wareOf, wareBySign, signOf, ownedIn, isFor, fold, rowsOfDay, openingLanguage } from '../web/js/shelf.js'
+import { KINDS, MEDALLION, setWords, halfBetween } from '../web/js/heritage.js'
 import { PAINTINGS } from '../web/js/paintings.js'
 import { list } from '../web/js/dictionary/list.js'
 import { join } from '../web/js/epub/join.js'
@@ -19,7 +20,7 @@ test('every free book', () => {
     once(all.map(b => b.key))
     once(all.map(signOf))
     once(all.map(b => b.lang + '|' + fold(b.title) + '|' + fold(b.author)))
-    const known = new Set(['key', 'title', 'author', 'volumes', 'ratio', 'tint', 'cover', 'art', 'plain'])
+    const known = new Set(['key', 'title', 'author', 'volumes', 'ratio', 'tint', 'cover', 'art', 'plain', 'kind'])
     for (const b of Object.values(LISTS).flat().flatMap(r => r.books)) for (const k of Object.keys(b)) assert.ok(known.has(k), `${b.key}: ${k}`) // nothing else goes into the app
     for (const b of all) {
         assert.match(b.key, { pg: /^pg[1-9]\d{0,5}$/, se: /^se-[a-z0-9_-]+(\.[a-z0-9_-]+){1,3}$/, hi: /^hi\d{8}$/, th: /^th[1-9]\d{0,5}$/ }[b.from], b.key) // as the Java classes want it
@@ -32,6 +33,7 @@ test('every free book', () => {
         if (b.cover) assert.match(b.cover, { pg: /^[A-Za-z0-9_-]{1,60}\.jpg$/, se: /^[0-9a-f]{40}$/ }[b.from], b.key) // as Gutenberg.java and StandardEbooks.java want it
         if (b.art) assert.ok(b.inside && (b.art === 'painting' || b.art === 'se' && b.from === 'pg'), b.key)
         if (b.plain) assert.ok(b.from === 'hi' && !b.asks && !b.real, b.key)
+        assert.equal(Object.hasOwn(KINDS, b.kind ?? ''), b.from === 'th', b.key)
     }
     for (const [lang, rows] of Object.entries(CATALOGUE)) {
         once(rows.map(r => r.id))
@@ -48,11 +50,12 @@ test('100 books of each source, and more', () => {
     for (const from of Object.keys(SOURCES)) assert.ok(all.filter(b => b.from === from).length >= 100, from)
 })
 
-test('the books of thahabi.org stand in one row, the last of Arabic, and nothing else in it', () => {
+test('the books of thahabi.org stand in one row, the fifth of Arabic, and nothing else in it', () => {
     for (const [lang, rows] of Object.entries(CATALOGUE)) for (const r of rows) {
-        assert.equal(!!r.alone, lang === 'ar' && r === rows.at(-1), r.name)
+        assert.equal(!!r.alone, lang === 'ar' && r === rows[4], r.name)
         for (const b of r.books) assert.equal(b.from === 'th', !!r.alone, b.key)
     }
+    assert.deepEqual(CATALOGUE.ar.slice(4, 7).map(r => r.name), ['Classical Heritage', 'Islam and Its Heroes', 'Islamic Thought'])
     const b = wareOf('th1107')
     for (const [title, is] of [[b.title, true], ['رِياضُ الصّالحين من كلام سيد المرسلين', true], ['صيد الخاطر', false], ['كتاب الأذكار', false], ['book-1107', true], [undefined, true]]) assert.equal(isFor(b, title), is, title)
     assert.ok(isFor(wareOf('pg1342'), 'قصة'))
@@ -60,6 +63,43 @@ test('the books of thahabi.org stand in one row, the last of Arabic, and nothing
     for (const b of all) if (b.from === 'th') assert.ok(isFor(b, b.title), b.key)
     for (const [key, title, is] of [['th22272', 'الأم للشافعي ط -أخرى', true], ['th22272', 'الرسالة للشافعي', false], ['th2574', 'تفسير القرطبي', true], ['th3494', 'موطأ مالك ت الأعظمي', true],
         ['th9570', 'متن الشاطبية = حرز الأماني - الكتاب النفيس', true], ['th8533', 'شرح ألفية ابن مالك للشاطبي = المقاصد الشافية', true]]) assert.equal(isFor(wareOf(key), title), is, title)
+})
+
+test('two rows a day on Home, and Classical Heritage once a week if Arabic is among the languages', () => {
+    const start = 20818 // the end of 2026
+    for (const languages of [['ar'], ['en', 'ar'], ['ar', 'de', 'es'], ['en', 'ar', 'fr', 'de'], Object.keys(LANGUAGES)]) {
+        const days = Array.from({ length: 7 * 60 }, (_, i) => rowsOfDay(languages, start + i)), when = days.flatMap((d, i) => d.some(([, r]) => r.alone) ? [i] : [])
+        assert.ok(days.every(d => d.length === 2 && d.every(([lang, r]) => CATALOGUE[lang].includes(r)) && d[0][1] !== d[1][1]), languages)
+        assert.ok(Math.abs(when.length - 60) <= 1, `${languages}: ${when.length} times in 60 weeks`)
+        assert.ok(when.slice(1).every((n, i) => n - when[i] >= 4 && n - when[i] <= 10), languages)
+        // every other row has its turn too
+        for (const lang of languages) for (const r of CATALOGUE[lang]) assert.ok(days.some(d => d.some(([, x]) => x === r)), `${languages}: ${lang} ${r.name}`)
+    }
+    assert.ok(Array.from({ length: 60 }, (_, i) => rowsOfDay(['en', 'fr'], start + i)).flat().every(([lang, r]) => lang !== 'ar' && !r.alone))
+    assert.deepEqual(rowsOfDay([], start), [])
+})
+
+test('the language Discover opens in: the reader\'s, or the phone\'s, or English', () => {
+    for (const [choice, spoken, is] of [['auto', 'de-AT', 'de'], ['auto', 'ar-EG', 'ar'], ['auto', 'en-GB', 'en'], ['auto', 'it-IT', 'en'], ['auto', undefined, 'en'], ['auto', 'nonsense!', 'en'],
+        ['es', 'de-DE', 'es'], ['ar', 'it', 'ar'], [undefined, 'fr', 'fr'], ['toString', 'fr', 'fr'], ['it', 'fr', 'fr']]) assert.equal(openingLanguage(choice, spoken), is, `${choice}, ${spoken}`)
+})
+
+test('a cover for each of the six kinds, and words that stay inside the medallion', () => {
+    assert.deepEqual(fs.readdirSync(new URL('../web/img/heritage', import.meta.url)).sort(), Object.keys(KINDS).map(k => k + '.webp').sort())
+    const books = all.filter(b => b.kind)
+    for (const k of Object.keys(KINDS)) assert.ok(books.some(b => b.kind === k), k)
+    assert.ok(halfBetween(160, 170) > 70 && halfBetween(60, 70) === 0 && halfBetween(100, 110) < halfBetween(150, 160))
+    // the font isn't here: letters as wide as those of Amiri, and wider ones
+    for (const wide of [.36, .5]) for (const b of [...books, { title: 'كتاب', author: '' }, { title: 'A very long title that somebody has given to this book in the Library', author: 'x' }, { title: 'x'.repeat(200), author: 'y'.repeat(90) }]) {
+        const measure = s => [...s].length * wide, { title, author } = setWords(b, measure)
+        assert.equal(title.lines.join(' '), b.title)
+        title.lines.forEach((l, i) => {
+            const y = 165.6 + (i - (title.lines.length - 1) / 2) * 1.35 * title.size
+            assert.ok(measure(l) * title.size / 2 < halfBetween(y - title.size / 2, y + title.size / 2), `${b.title}: ${l}`)
+        })
+        assert.ok(title.size <= 33 && (!author || measure(b.author) * author.size <= 88.01), b.title)
+    }
+    assert.ok(MEDALLION.inner[0] < MEDALLION.outer[0])
 })
 
 test('every painting on a cover is named, with a painter who died more than 70 years ago', () => {

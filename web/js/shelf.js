@@ -20,7 +20,7 @@ export const linkOf = key => key.startsWith('pg') ? `https://www.gutenberg.org/e
 /** Without vowel signs, accents and marks, and with letters alike that are often taken for each other. */
 export const fold = s => (s ?? '').normalize('NFD').replace(/[\p{M}ـ]/gu, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/œ/gi, 'oe').replace(/ß/g, 'ss').replace(/['’‘ʼʿʾ`´]/g, '').toLowerCase()
 
-/** language -> [{ id, name, books, alone }]. alone: the books of this row are shown in it and nowhere else. Every book has key, title, author, lang, genre, from, and `parts`, the names of the files it is made of.
+/** language -> [{ id, name, books, alone }]. alone: the books of this row are shown in it and on Home, but not in the search. Every book has key, title, author, lang, genre, from, and `parts`, the names of the files it is made of.
  *  real: it has a cover that somebody made, not a program. inside: that is in the app; if it isn't, `asks` says that its source has it. */
 export const CATALOGUE = Object.fromEntries(Object.entries(LISTS).map(([lang, rows]) => [lang, rows.map(r => ({ id: r.name, name: r.name, alone: r.books[0]?.key.startsWith('th'),
     books: r.books.map(b => {
@@ -47,6 +47,19 @@ export const pictureOf = b => `img/shelf/${b.key}.webp`
 export const signOf = b => (b.from === 'hi' ? b.key.slice(2) : b.key) + (b.volumes ? '+' : '')
 const bySign = new Map(all.map(b => [signOf(b), b]))
 export const wareBySign = sign => bySign.get(sign)
+/** The language Discover opens in: the reader's choice in Settings, or with "auto" the one Recto speaks (`system.language`), if there are books in it. */
+export const openingLanguage = (choice, spoken) => [choice, codeOf(spoken)].find(l => Object.hasOwn(LANGUAGES, l ?? '')) ?? 'en'
+
+/** Two rows a day for Home, out of all languages in turn, and each time another genre of a language. n is the number of the day. The row that
+ *  stands alone takes the first turn its language has in a week. */
+export const rowsOfDay = (languages, n, rows = lang => CATALOGUE[lang]) => languages.length ? [1, 2].map(i => {
+    const turn = n * 2 + i, lang = languages[turn % languages.length], weekOf = t => Math.floor((t - 1) / 14)
+    const alone = rows(lang).find(r => r.alone), others = rows(lang).filter(r => !r.alone)
+    if (alone && weekOf(turn - languages.length) < weekOf(turn)) return [lang, alone]
+    const nth = Math.floor(turn / languages.length) - (alone ? weekOf(turn) : 0) // its turns are left out, or some genres would never have one
+    return [lang, others[nth % others.length]]
+}) : []
+
 /** Finds the free book in these books of a library: by its sign, or by title, author and language for one the reader has added by hand.
  *  Candide in English is not Candide in French. A file that doesn't say its language counts for each. */
 export const ownedIn = books => {
