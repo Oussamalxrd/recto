@@ -62,7 +62,25 @@ test('the books of thahabi.org stand in one row, the fifth of Arabic, and nothin
     // every one is known by its own title, and by the longer one it has on that site
     for (const b of all) if (b.from === 'th') assert.ok(isFor(b, b.title), b.key)
     for (const [key, title, is] of [['th22272', 'الأم للشافعي ط -أخرى', true], ['th22272', 'الرسالة للشافعي', false], ['th2574', 'تفسير القرطبي', true], ['th3494', 'موطأ مالك ت الأعظمي', true],
-        ['th9570', 'متن الشاطبية = حرز الأماني - الكتاب النفيس', true], ['th8533', 'شرح ألفية ابن مالك للشاطبي = المقاصد الشافية', true]]) assert.equal(isFor(wareOf(key), title), is, title)
+        ['th9570', 'متن الشاطبية = حرز الأماني - الكتاب النفيس', true], ['th8533', 'شرح ألفية ابن مالك للشاطبي = المقاصد الشافية', true],
+        ['th3080', 'تفسير الزمخشري = الكشاف عن حقائق غوامض التنزيل', true], ['th2991', 'الكتاب لسيبويه', true], ['th22521', 'الشفاء المنطق', true], ['th6034', 'شرح الطحاوية ت الأرناؤوط', true], ['th3264', 'شرح السنة للبربهاري', false]]) assert.equal(isFor(wareOf(key), title), is, title)
+})
+
+test('Classical Heritage begins with well-known books of all kinds, and the same subject is always the same kind', () => {
+    const { books } = CATALOGUE.ar.find(r => r.alone), kinds = books.map(b => b.kind)
+    assert.equal(Object.keys(KINDS).length, 7)
+    assert.equal(new Set(kinds.slice(0, 4)).size, 4)
+    assert.deepEqual([...new Set(kinds.slice(0, 12))].sort(), Object.keys(KINDS).sort())
+    for (const [kind, ...keys] of [['science', 515, 20907, 13261, 9686, 3264, 12850, 3345, 5796, 3139], ['history', 6887, 491], ['heart', 9602, 13179], ['quran', 6059, 4783], ['hadith', 2145, 2243]])
+        for (const k of keys) assert.equal(wareOf('th' + k).kind, kind, k)
+})
+
+test('a work stands only once in Classical Heritage, and not if Hindawi has it', () => {
+    const plain = s => fold(s).split(/[^\p{L}]+/u).filter(w => !['كتاب', 'الكتاب', 'ديوان', 'رساله'].includes(w)).join(' '), theirs = new Set(all.filter(b => b.from === 'hi').map(b => plain(b.title)))
+    const ours = all.filter(b => b.from === 'th')
+    once(ours.map(b => plain(b.title) + '|' + fold(b.author)))
+    // the same title, but another book: a play about Majnun Layla, a book about Ibn Khaldun, and a younger commentary on al-Mutanabbi
+    assert.deepEqual(ours.filter(b => theirs.has(plain(b.title))).map(b => b.key).sort(), ['th1297', 'th187', 'th25877', 'th5467'])
 })
 
 test('two rows a day on Home, and Classical Heritage once a week if Arabic is among the languages', () => {
@@ -84,7 +102,7 @@ test('the language Discover opens in: the reader\'s, or the phone\'s, or English
         ['es', 'de-DE', 'es'], ['ar', 'it', 'ar'], [undefined, 'fr', 'fr'], ['toString', 'fr', 'fr'], ['it', 'fr', 'fr']]) assert.equal(openingLanguage(choice, spoken), is, `${choice}, ${spoken}`)
 })
 
-test('a cover for each of the six kinds, and words that stay inside the medallion', () => {
+test('a cover for each of the seven kinds, and words that stay inside the medallion', () => {
     assert.deepEqual(fs.readdirSync(new URL('../web/img/heritage', import.meta.url)).sort(), Object.keys(KINDS).map(k => k + '.webp').sort())
     const books = all.filter(b => b.kind)
     for (const k of Object.keys(KINDS)) assert.ok(books.some(b => b.kind === k), k)

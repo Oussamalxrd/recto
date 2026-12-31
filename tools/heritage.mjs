@@ -1,8 +1,8 @@
 // Recto. Copyright (C) 2026 Oussamalxrd. SPDX-License-Identifier: AGPL-3.0-only
-// The six grounds for the covers of the books of thahabi.org (web/js/heritage.js): pattern, frame, corners, medallion and cartouche.
+// The seven grounds for the covers of the books of thahabi.org (web/js/heritage.js): pattern, frame, corners, medallion and cartouche.
 //   node tools/heritage.mjs          draws them anew into web/img/heritage
-// It needs Edge, like the tests of the look. A change here is seen in the Library only on books that are added after it: raise `look` in
-// importer.js if the others should follow.
+// It needs Edge, like the tests of the look. A change here is seen in the Library only on books that are added after it: change `lookOf`
+// in importer.js if the others should follow.
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { browser } from './browser.mjs'
@@ -15,6 +15,23 @@ const around = (n, from, r, x, y, turn = 0) => Array.from({ length: n }, (_, i) 
 })
 const line = d => `<path fill="none" stroke="currentColor" stroke-width=".8" d="${d}"/>`
 const shape = points => line(`M${points.join('L')}Z`)
+/** Rings that go over and under their neighbours by turns: each of two lines, left out where the other ring lies on top. */
+const rings = (step, outer, inner) => {
+    const turn = Math.acos(step / 2 / ((outer + inner) / 2)) * 180 / Math.PI, d = r => {
+        let path = '', on = false
+        for (let a = 0; a <= 360; a++) {
+            const x = r * Math.cos(a * Math.PI / 180), y = r * Math.sin(a * Math.PI / 180)
+            const under = [0, 1, 2, 3].some(q => {
+                const far = Math.hypot(x - step * [1, 0, -1, 0][q], y - step * [0, 1, 0, -1][q])
+                return Math.abs((a - q * 90 + turn + 540) % 360 - 180) < turn && far > inner && far < outer
+            })
+            if (!under) path += `${on ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`
+            on = !under
+        }
+        return path
+    }
+    return [[0, 0], [step, 0], [0, step], [step, step]].map(([x, y]) => `<g transform="translate(${x} ${y})">${line(d(outer) + d(inner))}</g>`).join('')
+}
 /** One tile of each pattern: width, height, what is in it. */
 const PATTERNS = {
     quran: [30, 30, shape(['30 15', '25.6 19.4', '25.6 25.6', '19.4 25.6', '15 30', '10.6 25.6', '4.4 25.6', '4.4 19.4', '0 15', '4.4 10.6', '4.4 4.4', '10.6 4.4', '15 0', '19.4 4.4', '25.6 4.4', '25.6 10.6'])
@@ -26,6 +43,7 @@ const PATTERNS = {
     language: [28, 44, line('M14 0C14 12 28 12 28 22C28 32 14 32 14 44C14 32 0 32 0 22C0 12 14 12 14 0Z') + line('M14 9C14 16 21 16 21 22C21 28 14 28 14 35C14 28 7 28 7 22C7 16 14 16 14 9Z')
         + line('M0 -13C0 -6 7 -6 7 0C7 6 0 6 0 13M28 -13C28 -6 21 -6 21 0C21 6 28 6 28 13M0 31C0 38 7 38 7 44M28 31C28 38 21 38 21 44')],
     heart: [40, 40, shape(around(20, 0, [20, 12], 20, 20)) + shape(around(16, 0, [10, 6], 20, 20)) + [[0, 0], [40, 0], [0, 40], [40, 40]].map(([x, y]) => shape(around(8, 0, [8, 3], x, y))).join('')],
+    science: [30, 30, rings(30, 19.5, 16.5) + shape(around(8, 0, [4.5, 1.9], 15, 15)) + [[0, 0], [30, 0], [0, 30], [30, 30]].map(([x, y]) => shape(around(8, 0, [6, 2.5], x, y))).join('')],
 }
 export const drawing = kind => {
     const { ground: [middle, edge], ink } = KINDS[kind], [w, h, tile] = PATTERNS[kind]

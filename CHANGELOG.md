@@ -6,7 +6,8 @@ The section of a version becomes its release notes, which the app shows with the
 
 New covers, smoother Discover
 
-- The 240 books from thahabi.org have covers of their own now, drawn by Recto after old bindings: green for the Quran, blue for hadith, and four more for law and belief, history and lives, language and poetry, heart and character. In your Library, a book shows the cover that came with its file, if there is one.
+- There are 442 books from thahabi.org now, 202 more than before, among them Sunan al-Tirmidhi, al-Kashshaf, Kitab al-Aghani and Lisan al-Arab.
+- They have covers of their own, drawn by Recto after old bindings: green for the Quran, blue for hadith, and five more for law and belief, history and lives, language and poetry, heart and character, science and wisdom. In your Library they look the same as in Discover, also those you already have.
 - Their row is called Classical Heritage. It stands further up under Arabic, and about once a week it is on Home, if you have Arabic books there.
 - Changing the language in Discover is smooth: the old books stay until the new ones are there, and each language keeps its place.
 - Settings has a group for Discover. Choose the language it opens in, or hide Discover altogether. Books in your Library always stay.

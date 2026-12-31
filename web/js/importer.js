@@ -112,8 +112,8 @@ const makeCover = async (book, ware) => {
     let source = null, vector = false
     try {
         // the same as in Discover: Standard Ebooks' for many books of Project Gutenberg, one of Recto's own with a painting, and none that a
-        // program has made or that isn't for everyone's eyes (`plain`): then Recto draws one
-        const c = ware?.art ? { url: pictureOf(ware) } : ware && !ware.real && !ware.kind ? null : await book.cover()
+        // program has made or that isn't for everyone's eyes (`plain`), nor one that a file of thahabi.org brings along: then Recto draws one
+        const c = ware?.art ? { url: pictureOf(ware) } : ware && !ware.real ? null : await book.cover()
         vector = !!c?.svg
         if (c) source = await loadImage(c.blob ?? c.url)
     } catch (e) { console.warn('cover', e) }
@@ -134,8 +134,9 @@ const makeCover = async (book, ware) => {
 }
 
 /** Whether a cover is one that Recto has put in the place of the source's, for `look` on the book. On this device only: another one may still have the old.
- *  heritage: looked at since the books of thahabi.org have covers of their own (1.5.4), whether it got one of those or the one in its file. */
-const lookOf = ware => ware?.art === 'painting' ? 'painting' : ware?.plain ? 'plain' : ware?.kind ? 'heritage' : undefined
+ *  heritage and the kind: one of thahabi.org has Recto's cover, on the ground of that kind. Without the kind the mark is from before 1.5.4 was out, when the
+ *  cover in the file went first. */
+const lookOf = ware => ware?.art === 'painting' ? 'painting' : ware?.plain ? 'plain' : ware?.kind ? 'heritage ' + ware.kind : undefined
 
 /** Returns { id, isNew } or throws with a message fit for the reader. ware: the free book it is, if it came from Discover. */
 export const addBook = async (blob, name = '', keep, ware) => {
@@ -210,7 +211,7 @@ const betterCover = async b => {
     if (!ware || (look ? b.look === look : b.drawn === false || ware.from !== 'pg' || !ware.real)) return false
     let book
     try {
-        if (!ware.art && !ware.plain) {
+        if (!ware.art && !ware.plain && !ware.kind) {
             const blob = await files.getBook(b.id)
             if (!blob) return false // still elsewhere
             book = await Epub.open(blob)

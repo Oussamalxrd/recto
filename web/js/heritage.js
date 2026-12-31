@@ -1,6 +1,6 @@
 // Recto. Copyright (C) 2026 Oussamalxrd. SPDX-License-Identifier: AGPL-3.0-only
 // The covers of the books of thahabi.org, which have none that Recto could show: a medallion with the title and a cartouche with the author,
-// on one of six grounds, by the kind of book (`kind` in freelist.js). Each ground is one picture for all of its books, web/img/heritage, made
+// on one of seven grounds, by the kind of book (`kind` in freelist.js). Each ground is one picture for all of its books, web/img/heritage, made
 // by tools/heritage.mjs; only the words are set here. All lengths are those of the drawing, 240 wide and 360 high.
 // No browser needed for the sums: the tests use them too.
 
@@ -12,6 +12,7 @@ export const KINDS = {
     history: { name: 'History and Lives', ground: ['#7a4a1f', '#44260c'], ink: '#f1d79c' },
     language: { name: 'Language and Poetry', ground: ['#4a3468', '#271a3c'], ink: '#e9cf9a' },
     heart: { name: 'Heart and Character', ground: ['#1f5a63', '#0c3037'], ink: '#ecd6a0' },
+    science: { name: 'Science and Wisdom', ground: ['#3d4045', '#1a1c1f'], ink: '#e6c67a' },
 }
 export const groundPicture = kind => `img/heritage/${kind}.webp`
 
