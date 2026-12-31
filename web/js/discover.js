@@ -237,6 +237,8 @@ export const search = (text, lang, list = all) => {
 export const SWITCH = {
     fade: 180,  // the old rows go while the new ones come
     wait: 200,  // for covers at most, before that; one that takes longer fades in by itself
+    paint: 400, // for the rows to be drawn at most, and a picture that comes later than after `pause` was held up by that
+    pause: 40,
     slice: 9,   // covers are made and laid out for so long, then the screen gets its turn
 }
 
@@ -342,6 +344,23 @@ const land = lang => {
     shown = pane
     pourAll(pane, mine)
 }
+/** Waits until the rows, which nobody sees yet, are drawn. A phone takes up to 150 ms for that the first time, and a fade that began before would
+ *  jump over most of its way, because its time runs on. Nothing tells when it is done, but with a change in every picture the next one has to
+ *  wait for it: so it is, once four in a row have come without a pause. */
+const drawnFirst = async (el, next) => {
+    const from = performance.now()
+    let last = from, even = 0
+    try {
+        for (let n = 0; even < 4 && last - from < SWITCH.paint; n++) {
+            el.style.opacity = n % 2 ? .002 : .003
+            if (!await next()) return false
+            const now = performance.now()
+            even = now - last < SWITCH.pause ? even + 1 : 0
+            last = now
+        }
+        return true
+    } finally { el.style.opacity = '' }
+}
 /** The first Arabic letters make the browser look for a font that has them, which takes a while: better one by one than with the first covers.
  *  These are the fonts under a cover and on one that Recto draws. */
 const letters = ['600 13px var(--ui)', '400 13px var(--ui)', '700 15px var(--serif)', '500 9px var(--serif)']
@@ -383,7 +402,7 @@ const turnTo = async lang => {
     const covers = first.flatMap(b => [...b.strip.querySelectorAll('img')].slice(0, across))
     await Promise.race([Promise.all(covers.map(i => i.decode().catch(() => {}))), sleep(SWITCH.wait)])
     pane.el.classList.add('ready')
-    if (!await next() || !await next()) return
+    if (!await drawnFirst(pane.el, next)) return
     front.out.style.minHeight = root.scrollTop ? `${root.scrollTop + root.clientHeight - front.out.offsetTop}px` : '' // or a language with few rows would move the page
     pane.el.classList.remove('coming', 'ready')
     old.el.classList.add('going')

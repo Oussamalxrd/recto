@@ -417,7 +417,7 @@ section { margin-bottom: 30px; }
 .pane { grid-area: 1 / 1; align-self: start; will-change: opacity; }
 .pane:is(.coming, .going) { z-index: -1; }
 .pane.coming { opacity: 0; } /* and not painted */
-.pane.coming.ready { opacity: .002; } /* painted, one picture before the fade begins */
+.pane.coming.ready { opacity: .002; } /* painted, before the fade begins */
 /* locked, not taken out: what is laid out once and where its rows stand is kept, and costs nothing */
 .pane.resting, .finding .pane { content-visibility: hidden; }
 /* what is far from the screen isn't painted. Its height is known: a head, and the strip below it */
