@@ -62,6 +62,7 @@ final class Updater {
     private JSONObject state = new JSONObject();
     private String version, url, notes, digest;
     private boolean busy, opened; // opened: Recto was on the screen since this process began
+    private boolean checking, waited, wanted; // a check is running, the reader waits for its answer, they have tapped Update meanwhile
 
     private Updater(Context app) {
         this.app = app;
@@ -125,24 +126,36 @@ final class Updater {
     void look(Found then) { check(false, then); }
 
     private synchronized void check(boolean asked, Found then) {
-        if (busy) { then.found(false, null); return; }
-        busy = true;
+        if (busy) {
+            if (asked && checking) { waited = true; tell("checking", null, null); } // the silent one answers the reader too
+            then.found(false, null);
+            return;
+        }
+        busy = checking = true;
+        waited = asked;
         if (asked) tell("checking", null, null);
         io.execute(() -> {
-            boolean answered = false;
+            String problem = null;
             try {
                 find(new JSONArray(get(server("https://api.github.com") + "/repos/" + REPO + "/releases?per_page=20")), installed());
                 remember();
-                tell(version == null ? "latest" : "available", null, null);
-                answered = true;
             } catch (Exception e) {
                 Log.w(TAG, "update check", e);
-                if (asked) tell("failed", "message", e instanceof JSONException ? "GitHub sent something unreadable" : reason(e));
+                problem = e instanceof JSONException ? "GitHub sent something unreadable" : reason(e);
             }
             String found = version;
-            busy = false;
-            then.found(answered, found);
+            checked(problem);
+            then.found(problem == null, found);
         });
+    }
+
+    /** The check is over, problem says why without an answer. What was tapped meanwhile comes now; a version known before is still there. */
+    private synchronized void checked(String problem) {
+        boolean go = wanted && url != null;
+        busy = checking = wanted = false;
+        if (go) install();
+        else if (problem == null) tell(version == null ? "latest" : "available", null, null);
+        else if (waited) tell("failed", "message", problem);
     }
 
     /** Recto Test never asks GitHub, only a pretend one. */
@@ -150,7 +163,7 @@ final class Updater {
 
     /** Keeps the highest version in the list that is newer than the installed one. */
     void find(JSONArray releases, String current) throws JSONException, IOException {
-        version = url = notes = digest = null;
+        String version = null, url = null, notes = null, digest = null; // the known one stays until all is read: Update may be tapped meanwhile
         for (int i = 0; i < releases.length(); i++) {
             JSONObject r = releases.getJSONObject(i);
             JSONArray assets = r.optJSONArray("assets");
@@ -165,6 +178,12 @@ final class Updater {
                 notes = r.isNull("body") ? "" : r.optString("body");
                 digest = a.isNull("digest") ? null : a.optString("digest");
             }
+        }
+        synchronized (this) {
+            this.version = version;
+            this.url = url;
+            this.notes = notes;
+            this.digest = digest;
         }
     }
 
@@ -192,12 +211,15 @@ final class Updater {
     }
 
     synchronized void install() {
-        if (busy || url == null) return;
+        if (url == null) return;
+        if (checking) { wanted = true; tell("downloading", "percent", 0); return; } // checked() begins it
+        if (busy) return;
         busy = true;
         UpdateNote.settled(app, version);
         tell("downloading", "percent", 0);
         io.execute(() -> {
             File apk = new File(app.getCacheDir(), "update.apk");
+            String problem = null;
             try {
                 download(url, apk);
                 verify(apk);
@@ -205,11 +227,12 @@ final class Updater {
                 commit(apk);
             } catch (Exception e) {
                 Log.w(TAG, "update", e);
-                tell("failed", "message", reason(e));
+                problem = reason(e);
             } finally {
                 apk.delete();
                 busy = false;
             }
+            if (problem != null) tell("failed", "message", problem); // only now, or a quick Try Again would be lost
         });
     }
 

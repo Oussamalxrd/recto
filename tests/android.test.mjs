@@ -1,6 +1,6 @@
 // Recto. Copyright (C) 2026 Oussamalxrd. SPDX-License-Identifier: AGPL-3.0-only
-// The downloads of the Android app, of dictionaries and of free books: Dictionaries.java, and BookSource.java with its four sources
-// themselves, run on this computer against the pretend places. Only the few Android classes they touch are made up here. Without a JDK
+// The downloads of the Android app, of dictionaries, of free books and of updates: Dictionaries.java, BookSource.java with its four sources
+// and Updater.java themselves, run on this computer against the pretend places. Only the few Android classes they touch are made up here. Without a JDK
 // (JAVA_HOME or the path) this is left out.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -15,15 +15,50 @@ const skip = !(works('javac') && works('java')) && 'no JDK here'
 
 const made = {
     'android/content/Context': `package android.content; import java.io.File;
-        public class Context { final File d; public Context(File d) { this.d = d; } public Context getApplicationContext() { return this; } public File getNoBackupFilesDir() { return d; } public File getCacheDir() { return d; } }`,
+        public class Context { final File d; public Context(File d) { this.d = d; } public Context getApplicationContext() { return this; } public File getNoBackupFilesDir() { return d; } public File getCacheDir() { return d; }
+        final SharedPreferences p = new SharedPreferences(); public SharedPreferences getSharedPreferences(String n, int m) { return p; } public static final int MODE_PRIVATE = 0;
+        public android.content.pm.PackageManager getPackageManager() { return new android.content.pm.PackageManager(); } public String getPackageName() { return "recto"; } public void startActivity(Intent i) { } }`,
+    'android/content/SharedPreferences': `package android.content; import java.util.*;
+        public class SharedPreferences { final Map<String, Object> m = new HashMap<>(); public String getString(String k, String d) { return (String) m.getOrDefault(k, d); } public long getLong(String k, long d) { return (Long) m.getOrDefault(k, d); }
+        public Editor edit() { return new Editor(); } public class Editor { public Editor putString(String k, String v) { m.put(k, v); return this; } public Editor putLong(String k, long v) { m.put(k, v); return this; } public Editor remove(String k) { m.remove(k); return this; } public void apply() { } } }`,
+    'android/content/Intent': `package android.content; public class Intent { public static final String ACTION_MY_PACKAGE_REPLACED = "", EXTRA_INTENT = ""; public static final int FLAG_ACTIVITY_NEW_TASK = 1; public Intent(Context c, Class<?> k) { } public Intent(String a, android.net.Uri u) { }
+        public Intent setPackage(String p) { return this; } public Intent addFlags(int f) { return this; } public String getAction() { return null; } public int getIntExtra(String k, int d) { return d; } public String getStringExtra(String k) { return null; } public <T> T getParcelableExtra(String k) { return null; } }`,
+    'android/content/BroadcastReceiver': 'package android.content; public abstract class BroadcastReceiver { public abstract void onReceive(Context c, Intent i); }',
+    'android/app/PendingIntent': 'package android.app; import android.content.*; public class PendingIntent { public static final int FLAG_UPDATE_CURRENT = 1, FLAG_MUTABLE = 2; public static PendingIntent getBroadcast(Context c, int i, Intent n, int f) { return null; } public Object getIntentSender() { return null; } }',
+    // what is downloaded is never Recto here, so nothing gets as far as an installation
+    'android/content/pm/PackageManager': `package android.content.pm; public class PackageManager { public static class NameNotFoundException extends Exception { } public static final int GET_SIGNING_CERTIFICATES = 1;
+        public PackageInfo getPackageInfo(String n, int f) throws NameNotFoundException { return new PackageInfo(); } public PackageInfo getPackageArchiveInfo(String p, int f) { return null; } public boolean canRequestPackageInstalls() { return true; } public PackageInstaller getPackageInstaller() { return null; } }`,
+    'android/content/pm/PackageInfo': 'package android.content.pm; public class PackageInfo { public String versionName = "1.0", packageName = "recto"; public SigningInfo signingInfo; public long getLongVersionCode() { return 1; } public static class SigningInfo { public Signature[] getApkContentsSigners() { return null; } } }',
+    'android/content/pm/Signature': 'package android.content.pm; public class Signature { public String toCharsString() { return ""; } }',
+    'android/content/pm/PackageInstaller': `package android.content.pm; import java.io.*; public class PackageInstaller { public static final String EXTRA_STATUS = "", EXTRA_STATUS_MESSAGE = ""; public static final int STATUS_PENDING_USER_ACTION = -1, STATUS_SUCCESS = 0, STATUS_FAILURE = 1, STATUS_FAILURE_BLOCKED = 2, STATUS_FAILURE_ABORTED = 3, STATUS_FAILURE_STORAGE = 6;
+        public static class SessionParams { public static final int MODE_FULL_INSTALL = 1, USER_ACTION_NOT_REQUIRED = 2; public SessionParams(int m) { } public void setAppPackageName(String n) { } public void setSize(long s) { } public void setRequireUserAction(int a) { } }
+        public static class Session implements Closeable { public OutputStream openWrite(String n, long a, long b) { return null; } public void fsync(OutputStream o) { } public void commit(Object o) { } public void close() { } }
+        public int createSession(SessionParams p) { return 0; } public Session openSession(int i) throws IOException { return null; } public void abandonSession(int i) { } }`,
+    'android/net/Uri': 'package android.net; public class Uri { public static Uri parse(String s) { return null; } }',
+    'android/os/Build': 'package android.os; public class Build { public static class VERSION { public static final int SDK_INT = Integer.parseInt("36"); } }',
+    'android/provider/Settings': 'package android.provider; public class Settings { public static final String ACTION_MANAGE_UNKNOWN_APP_SOURCES = ""; }',
+    'com/oussama/recto/UpdateNote': 'package com.oussama.recto; import android.content.Context; class UpdateNote { static void settled(Context c, String v) { } static void drop(Context c) { } static void plan(Context c) { } }',
+    'org/json/Text': `package org.json; class Text { final String s; int i; Text(String s) { this.s = s; }
+        char next() throws JSONException { while (i < s.length() && s.charAt(i) <= ' ') i++; if (i == s.length()) throw new JSONException(); return s.charAt(i); }
+        boolean ends(char c) throws JSONException { if (next() == ',') i++; if (next() != c) return false; i++; return true; }
+        Object value() throws JSONException { char c = next();
+            if (c == '{') { i++; JSONObject o = new JSONObject(); while (!ends('}')) { String k = (String) value(); if (next() != ':') throw new JSONException(); i++; o.m.put(k, value()); } return o; }
+            if (c == '[') { i++; JSONArray a = new JSONArray(); while (!ends(']')) a.c.add(value()); return a; }
+            if (c == '"') { int from = ++i; i = s.indexOf('"', from) + 1; if (i == 0) throw new JSONException(); return s.substring(from, i - 1); }
+            for (Object[] w : new Object[][] { { "true", true }, { "false", false }, { "null", null } }) if (s.startsWith((String) w[0], i)) { i += ((String) w[0]).length(); return w[1]; }
+            throw new JSONException(); } }`,
     'android/util/Log': 'package android.util; public class Log { public static int w(String t, String m, Throwable e) { return 0; } public static int w(String t, String m) { return 0; } }',
     'org/json/JSONException': 'package org.json; public class JSONException extends Exception { }',
     'org/json/JSONArray': `package org.json; import java.util.*; import java.util.stream.*;
         public class JSONArray { final List<Object> c = new ArrayList<>(); public JSONArray() { } public JSONArray(Collection<?> c) { this.c.addAll(c); }
+        public JSONArray(String s) throws JSONException { c.addAll(((JSONArray) new Text(s).value()).c); } public int length() { return c.size(); }
+        public JSONObject getJSONObject(int i) throws JSONException { if (c.get(i) instanceof JSONObject) return (JSONObject) c.get(i); throw new JSONException(); }
         public JSONArray put(Object x) { c.add(x); return this; }
         public String toString() { return c.stream().map(x -> '"' + x.toString() + '"').collect(Collectors.joining(",", "[", "]")); } }`,
     'org/json/JSONObject': `package org.json; import java.util.*; import java.util.stream.*;
-        public class JSONObject { final Map<String, Object> m = new LinkedHashMap<>();
+        public class JSONObject { final Map<String, Object> m = new LinkedHashMap<>(); public JSONObject() { } public JSONObject(String s) throws JSONException { m.putAll(((JSONObject) new Text(s).value()).m); }
+        public boolean has(String k) { return m.containsKey(k); } public boolean isNull(String k) { return m.get(k) == null; } public boolean optBoolean(String k) { return m.get(k) == (Object) true; } public JSONArray optJSONArray(String k) { return (JSONArray) m.get(k); }
+        public String optString(String k) { return isNull(k) ? "" : m.get(k).toString(); } public String getString(String k) throws JSONException { if (isNull(k)) throw new JSONException(); return optString(k); }
         public JSONObject put(String k, Object v) throws JSONException { m.put(k, v); return this; }
         public JSONObject optJSONObject(String k) { return (JSONObject) m.get(k); }
         public int optInt(String k) { return ((Number) m.get(k)).intValue(); }
@@ -43,6 +78,16 @@ const made = {
                     case "remove": d.remove(w[1]); break;
                     case "state": say("{\\"have\\":" + d.have() + ",\\"coming\\":" + d.coming() + "}"); break;
                     case "piece": say("{\\"piece\\":\\"" + Base64.getEncoder().encodeToString(d.piece(w[1], w[2], w[3])) + "\\"}"); break; } }
+            System.exit(0); } }`,
+    'com/oussama/recto/UpdateOrders': `package com.oussama.recto; import java.io.*;
+        public class UpdateOrders { static synchronized void say(Object o) { System.out.println(o); }
+        public static void main(String[] a) throws Exception { Drive.at = a[0];
+            Updater u = Updater.of(new android.content.Context(new File(a[1]))); u.listen(UpdateOrders::say);
+            BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
+            for (String l; (l = in.readLine()) != null; ) switch (l) {
+                case "silent": u.look((answered, version) -> say("{\\"over\\":" + answered + "}")); break;
+                case "updates": u.check(true); break;
+                case "update": u.install(); break; }
             System.exit(0); } }`,
     'com/oussama/recto/FreeOrders': `package com.oussama.recto; import java.io.*; import org.json.*;
         public class FreeOrders { static String without(BookSource d) throws IOException { String s = Drive.at; Drive.at = null; try { return d.host(); } finally { Drive.at = s; } } // Recto Test with no pretend server
@@ -81,7 +126,7 @@ const machine = main => {
                 fs.writeFileSync(at('src', name + '.java'), text)
                 return at('src', name + '.java')
             })
-            const real = ['Dictionaries', 'BookSource', 'Hindawi', 'Gutenberg', 'StandardEbooks', 'Thahabi'].map(n => path.join(import.meta.dirname, `../android/app/src/main/java/com/oussama/recto/${n}.java`))
+            const real = ['Dictionaries', 'BookSource', 'Hindawi', 'Gutenberg', 'StandardEbooks', 'Thahabi', 'LookTime', 'Updater'].map(n => path.join(import.meta.dirname, `../android/app/src/main/java/com/oussama/recto/${n}.java`))
             const built = spawnSync(exe('javac'), ['-nowarn', '-encoding', 'UTF-8', '-d', at('out'), ...sources, ...real], { encoding: 'utf8' })
             assert.equal(built.status, 0, built.stderr)
         },
@@ -428,5 +473,110 @@ test('BookSource.java', { skip, timeout: 120000 }, async t => {
         order('get', A)
         assert.equal((await end(A)).kind, 'offline')
         assert.deepEqual(files(), [])
+    })
+})
+
+test('Updater.java: what is tapped during a silent check comes as soon as it is over', { skip, timeout: 120000 }, async t => {
+    const m = machine('UpdateOrders'), { at, said, order, hear } = m
+    const asked = [], held = []
+    let hold = false, list
+    const server = http.createServer((q, a) => {
+        asked.push(q.url)
+        if (q.url.endsWith('.apk')) return a.end('no app')
+        const answer = () => { a.writeHead(list === null ? 500 : 200); a.end(list ?? '') }
+        if (hold) held.push(answer)
+        else answer()
+    })
+    await new Promise(r => server.listen(0, '127.0.0.1', r))
+    t.after(async () => { server.closeAllConnections(); server.close(); await m.clear() })
+    const release = v => ({ draft: false, body: 'News', assets: [{ name: `Recto-${v}.apk`, browser_download_url: `http://127.0.0.1:${server.address().port}/Recto-${v}.apk`, digest: null }] })
+    const has = (...versions) => { list = JSON.stringify(versions.map(release)) }
+    const over = () => hear(x => 'over' in x)
+    /** A silent check on its way, with GitHub's answer held back. */
+    const looking = async () => { asked.length = said.length = 0; hold = true; order('silent'); await until(() => held.length) }
+    const answer = () => { hold = false; held.shift()() }
+    const loaded = () => asked.filter(u => u.endsWith('.apk'))
+    const states = () => said.map(x => x.state)
+    m.build()
+    fs.mkdirSync(at('root'))
+    m.start(server.address().port)
+
+    await t.test('Updates: the reader hears that it looks, and what came of it', async () => {
+        has()
+        await looking()
+        order('updates')
+        await hear(x => x.state === 'checking')
+        answer()
+        await hear(x => x.state === 'latest')
+        assert.equal((await over()).over, true)
+        assert.equal(asked.length, 1) // no second check
+    })
+    await t.test('Updates, and GitHub doesn\u2019t answer: this time it says so', async () => {
+        list = null
+        await looking()
+        order('updates')
+        await hear(x => x.state === 'checking')
+        answer()
+        assert.equal((await hear(x => x.state === 'failed')).message, 'GitHub answered 500')
+        await over()
+    })
+    await t.test('nobody asked: a failure stays silent, also after one that was asked for', async () => {
+        await looking()
+        answer()
+        assert.equal((await over()).over, false)
+        assert.deepEqual(states(), [])
+    })
+    await t.test('Update: it shows at once, and the download begins after the check', async () => {
+        has('1.1')
+        order('silent')
+        await over()
+        await looking()
+        order('update')
+        assert.deepEqual(await hear(x => x.state), { state: 'downloading', version: '1.1', notes: 'News', percent: 0 })
+        assert.deepEqual(loaded(), [])
+        answer()
+        await hear(x => x.state === 'failed') // it was no app
+        assert.deepEqual(loaded(), ['/Recto-1.1.apk'])
+        assert.ok(!states().includes('available')) // the button never came back in between
+    })
+    await t.test('Update, tapped twice: one download', async () => {
+        await looking()
+        order('update'); order('update')
+        await hear(x => x.state === 'downloading'); await hear(x => x.state === 'downloading')
+        answer()
+        await hear(x => x.state === 'failed')
+        order('silent')
+        await hear(x => x.state === 'available')
+        assert.deepEqual(loaded(), ['/Recto-1.1.apk'])
+    })
+    await t.test('Update, and the check finds a newer one: that comes', async () => {
+        await looking()
+        order('update')
+        await hear(x => x.state === 'downloading')
+        has('1.2', '1.1')
+        answer()
+        assert.equal((await hear(x => x.state === 'failed')).version, '1.2')
+        assert.deepEqual(loaded(), ['/Recto-1.2.apk'])
+    })
+    await t.test('Update, and the check comes to nothing or is unreadable: the version known before comes', async () => {
+        for (const broken of [null, '[', '[{"assets":[]},null]']) {
+            await looking()
+            order('update')
+            await hear(x => x.state === 'downloading')
+            list = broken
+            answer()
+            await hear(x => x.state === 'failed')
+            assert.deepEqual(loaded(), ['/Recto-1.2.apk'])
+        }
+    })
+    await t.test('Update, and the version was taken back: nothing is loaded, and the offer goes', async () => {
+        await looking()
+        order('update')
+        await hear(x => x.state === 'downloading')
+        has()
+        answer()
+        assert.equal((await hear(x => x.state === 'latest')).version, null)
+        await over()
+        assert.deepEqual(loaded(), [])
     })
 })
