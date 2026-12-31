@@ -35,7 +35,7 @@ import java.util.function.Consumer;
 import java.util.zip.ZipFile;
 
 /**
- * A place free books are downloaded from: Gutenberg, StandardEbooks and Hindawi. A book comes when the reader taps Get, a cover when
+ * A place free books are downloaded from: Gutenberg, StandardEbooks, Hindawi and Thahabi. A book comes when the reader taps Get, a cover when
  * it comes near the screen, both straight from the source's own server and kept nowhere but on this device. Each class talks to one
  * host only, which is told honestly who asks. A whole book lies in the inbox, as any file that is added, until the page has taken it (free.js).
  * If a source answers with a page instead of a book, as one that checks for robots, Recto stops there. The reader can pass that check
@@ -44,7 +44,8 @@ import java.util.zip.ZipFile;
  */
 abstract class BookSource {
     static final String TAG = "Recto", WHO = "Recto/" + BuildConfig.VERSION_NAME + " (+https://github.com/Oussamalxrd/recto)";
-    private static final long SPARE = 32L << 20, MOST = 300L << 20; // bytes that stay free, and of one book
+    static final long MOST = 300L << 20;
+    private static final long SPARE = 32L << 20; // bytes that stay free, and of one book
     private static final int COVER = 6 << 20, COVERS = 40 << 20; // bytes of a cover at most, and of all that are kept
     private static final AtomicInteger COUNT = new AtomicInteger();
 
@@ -57,6 +58,7 @@ abstract class BookSource {
     static final class Job {
         final String n, path;
         String who = WHO, cookie; // others only after a check, see caught()
+        String host; // where the window found the file, if not at the usual host
         boolean passed;
         volatile boolean stopped;
         volatile HttpURLConnection line;
@@ -65,7 +67,7 @@ abstract class BookSource {
 
     private static BookSource[] all;
     static synchronized BookSource[] all(Context c) {
-        if (all == null) { Context app = c.getApplicationContext(); all = new BookSource[] { new Hindawi(app), new Gutenberg(app), new StandardEbooks(app) }; }
+        if (all == null) { Context app = c.getApplicationContext(); all = new BookSource[] { new Hindawi(app), new Gutenberg(app), new StandardEbooks(app), new Thahabi(app) }; }
         return all;
     }
     /** Whose book it is. n: its key in Recto's list (freelist.js), which is also the name of its files. */
@@ -97,6 +99,8 @@ abstract class BookSource {
     abstract String domain();
     abstract boolean knows(String n);
     abstract String pathOf(String n);
+    /** The reader makes the file on the page of the book, in the window. */
+    boolean byHand() { return false; }
     /** Another address of the same file, to which the first one leads. */
     boolean leadsTo(String path, String n) { return false; }
     /** Where a cover is; version: what the list knows of it. null: this one isn't asked for. */
@@ -157,10 +161,10 @@ abstract class BookSource {
     }
     private synchronized void onward(Job j, double part) { if (coming.get(j.n) == j) tell(j.n, "part", part, null); }
 
-    /** Only from this host, also after every redirect. */
+    /** Only from this host, also after every redirect; a file the reader has made may lie at another one of the same domain. */
     HttpURLConnection connect(String path, Job j) throws IOException {
-        String host = host(), link = host + path;
-        for (int hop = 0; hop < 4 && link.startsWith(host + "/"); hop++) {
+        String host = j != null && j.host != null ? j.host : host(), link = host + path;
+        for (int hop = 0; hop < 4 && (link.startsWith(host + "/") || byHand() && isTheirs(link)); hop++) {
             HttpURLConnection c = (HttpURLConnection) new URL(link).openConnection();
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000);
@@ -168,7 +172,7 @@ abstract class BookSource {
             c.setRequestProperty("User-Agent", j == null ? WHO : j.who);
             c.setRequestProperty("Accept-Encoding", "identity");
             if (j != null) {
-                if (j.cookie != null) c.setRequestProperty("Cookie", j.cookie);
+                if (j.cookie != null && link.startsWith(host + "/")) c.setRequestProperty("Cookie", j.cookie);
                 j.line = c;
                 if (j.stopped) throw new IOException("stopped"); // before there was a line to cut
             }
@@ -186,14 +190,18 @@ abstract class BookSource {
     }
     /** The host answered, but not with a file. Not there, or broken: a check looks different. */
     private static Fault refused(int code) { return new Fault(code == 404 || code == 410 || code >= 500 && code != 503 ? "server" : "check", new IOException("answer " + code)); }
-    /** It claimed to be a file, and is no book. */
-    private static Fault noBook(Exception e) { return new Fault("check", e); }
+    /** A server may call its books anything, so only the file itself says whether it is one. */
+    private static boolean isEpub(File f) {
+        try (ZipFile z = new ZipFile(f)) { return z.getEntry("META-INF/container.xml") != null; }
+        catch (IOException e) { return false; }
+    }
+    private static String newName() { return System.currentTimeMillis() + "-free" + COUNT.incrementAndGet() + ".epub"; }
 
     /** Returns the name of the file in the inbox. */
     private String fetch(Job j) throws Exception {
         if (j.stopped) throw new IOException("stopped"); // while it waited for its turn
         if (!inbox.isDirectory() && !inbox.mkdirs()) throw new Fault("place", null);
-        String name = System.currentTimeMillis() + "-free" + COUNT.incrementAndGet() + ".epub";
+        String name = newName();
         File part = new File(inbox, name + ".part");
         HttpURLConnection c = connect(j.path, j);
         try {
@@ -211,10 +219,7 @@ abstract class BookSource {
                 }
             }
             if (done < size) throw new Fault("cut", null);
-            // a server may call its books anything, so only the file itself says whether it is one
-            try (ZipFile z = new ZipFile(part)) { if (z.getEntry("META-INF/container.xml") == null) throw noBook(null); }
-            catch (Fault e) { throw e; }
-            catch (IOException e) { throw noBook(e); }
+            if (!isEpub(part)) throw new Fault("check", null); // it claimed to be a file, and is no book
             Files.move(part.toPath(), new File(inbox, name).toPath(), StandardCopyOption.ATOMIC_MOVE);
             return name;
         } finally {
@@ -257,11 +262,28 @@ abstract class BookSource {
     synchronized void caught(String n, String url, String who, String cookie) throws IOException {
         if (!n.equals(shown) || !isBook(url, n)) return;
         shown = null;
-        Job j = new Job(n, url.substring(host().length()).split("#", 2)[0]);
+        String host = byHand() ? url.replaceFirst("^(\\w+://[^/?#]+).*", "$1") : host();
+        Job j = new Job(n, url.substring(host.length()).split("#", 2)[0]);
+        j.host = host;
         j.who = who;
         j.cookie = cookie;
         j.passed = true;
         start(j);
+    }
+    /** Where the window may write a file that its page made there and handed over in pieces: it has no address on any server. */
+    File room() throws IOException {
+        if (!inbox.isDirectory() && !inbox.mkdirs()) throw new Fault("place", null);
+        return new File(inbox, newName() + ".part");
+    }
+    /** Is it a book? Then it is taken as if it had been fetched. The window goes on if it is none. */
+    synchronized boolean handed(String n, File part) throws IOException {
+        if (!n.equals(shown) || !isEpub(part)) return false;
+        String name = part.getName().replace(".part", "");
+        Files.move(part.toPath(), new File(inbox, name).toPath(), StandardCopyOption.ATOMIC_MOVE);
+        shown = null;
+        here.put(n, name);
+        tell(n, "kind", "done", name);
+        return true;
     }
     /** The window is gone and there was no file. */
     synchronized void left(String n, boolean offline) {

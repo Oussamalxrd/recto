@@ -5,7 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { LISTS } from '../web/js/freelist.js'
-import { CATALOGUE, LANGUAGES, SOURCES, linkOf, wareOf, wareBySign, signOf, ownedIn, fold } from '../web/js/shelf.js'
+import { CATALOGUE, LANGUAGES, SOURCES, linkOf, wareOf, wareBySign, signOf, ownedIn, isFor, fold } from '../web/js/shelf.js'
+import { PAINTINGS } from '../web/js/paintings.js'
 import { list } from '../web/js/dictionary/list.js'
 import { join } from '../web/js/epub/join.js'
 import { Zip } from '../web/js/epub/zip.js'
@@ -18,18 +19,19 @@ test('every free book', () => {
     once(all.map(b => b.key))
     once(all.map(signOf))
     once(all.map(b => b.lang + '|' + fold(b.title) + '|' + fold(b.author)))
-    const known = new Set(['key', 'title', 'author', 'volumes', 'ratio', 'tint', 'cover', 'art'])
+    const known = new Set(['key', 'title', 'author', 'volumes', 'ratio', 'tint', 'cover', 'art', 'plain'])
     for (const b of Object.values(LISTS).flat().flatMap(r => r.books)) for (const k of Object.keys(b)) assert.ok(known.has(k), `${b.key}: ${k}`) // nothing else goes into the app
     for (const b of all) {
-        assert.match(b.key, { pg: /^pg[1-9]\d{0,5}$/, se: /^se-[a-z0-9_-]+(\.[a-z0-9_-]+){1,3}$/, hi: /^hi\d{8}$/ }[b.from], b.key) // as the Java classes want it
+        assert.match(b.key, { pg: /^pg[1-9]\d{0,5}$/, se: /^se-[a-z0-9_-]+(\.[a-z0-9_-]+){1,3}$/, hi: /^hi\d{8}$/, th: /^th[1-9]\d{0,5}$/ }[b.from], b.key) // as the Java classes want it
         assert.ok(b.title.trim() === b.title && b.title && typeof b.author === 'string' && SOURCES[b.from] && LANGUAGES[b.lang], b.key)
-        assert.equal(b.from === 'hi', b.lang === 'ar', b.key)
+        assert.equal(b.from === 'hi' || b.from === 'th', b.lang === 'ar', b.key)
         if (b.from === 'se') assert.equal(b.lang, 'en')
         assert.equal(wareOf(b.key), b)
         assert.equal(wareBySign(signOf(b)), b)
-        assert.match(linkOf(b.key), /^https:\/\/(www\.gutenberg\.org|standardebooks\.org|www\.safahat\.org)\/[a-z0-9/_-]+$/)
-        if (b.cover) { assert.equal(b.from, 'pg'); assert.match(b.cover, /^[A-Za-z0-9_-]{1,60}\.jpg$/, b.key) } // as Gutenberg.java wants it
-        if (b.art) { assert.equal(b.art, 'se'); assert.ok(b.from === 'pg' && b.inside, b.key) }
+        assert.match(linkOf(b.key), /^https:\/\/(www\.gutenberg\.org|standardebooks\.org|www\.safahat\.org|thahabi\.org)\/[a-z0-9/_-]+$/)
+        if (b.cover) assert.match(b.cover, { pg: /^[A-Za-z0-9_-]{1,60}\.jpg$/, se: /^[0-9a-f]{40}$/ }[b.from], b.key) // as Gutenberg.java and StandardEbooks.java want it
+        if (b.art) assert.ok(b.inside && (b.art === 'painting' || b.art === 'se' && b.from === 'pg'), b.key)
+        if (b.plain) assert.ok(b.from === 'hi' && !b.asks && !b.real, b.key)
     }
     for (const [lang, rows] of Object.entries(CATALOGUE)) {
         once(rows.map(r => r.id))
@@ -42,10 +44,25 @@ test('the languages always stand in one order, for the books and for the diction
     assert.deepEqual(Object.keys(list), Object.keys(LANGUAGES))
 })
 
-test('100 to 200 of each source', () => {
-    for (const from of Object.keys(SOURCES)) {
-        const n = all.filter(b => b.from === from).length
-        assert.ok(n >= 100 && n <= 200, `${from}: ${n}`)
+test('100 books of each source, and more', () => {
+    for (const from of Object.keys(SOURCES)) assert.ok(all.filter(b => b.from === from).length >= 100, from)
+})
+
+test('the books of thahabi.org stand in one row, the last of Arabic, and nothing else in it', () => {
+    for (const [lang, rows] of Object.entries(CATALOGUE)) for (const r of rows) {
+        assert.equal(!!r.alone, lang === 'ar' && r === rows.at(-1), r.name)
+        for (const b of r.books) assert.equal(b.from === 'th', !!r.alone, b.key)
+    }
+    const b = wareOf('th1107')
+    for (const [title, is] of [[b.title, true], ['رِياضُ الصّالحين من كلام سيد المرسلين', true], ['صيد الخاطر', false], ['كتاب الأذكار', false], ['book-1107', true], [undefined, true]]) assert.equal(isFor(b, title), is, title)
+    assert.ok(isFor(wareOf('pg1342'), 'قصة'))
+})
+
+test('every painting on a cover is named, with a painter who died more than 70 years ago', () => {
+    assert.deepEqual(Object.keys(PAINTINGS).sort(), all.filter(b => b.art === 'painting').map(b => b.key).sort())
+    for (const [key, [by, years, title, , at]] of Object.entries(PAINTINGS)) {
+        assert.ok(by && title && /^Q\d+$/.test(at), key)
+        assert.ok(+/–(\d{4})$/.exec(years)[1] < 1955, key)
     }
 })
 
@@ -79,10 +96,12 @@ test('the small covers in the app: one for each book that says so, and no others
     for (const b of all) {
         assert.equal(b.inside || !!b.cover, /^#[0-9a-f]{6}$/.test(b.tint ?? ''), b.key)
         assert.ok(!(b.inside && b.asks), b.key) // no server is asked for what is in the app
-        assert.equal(b.asks, b.from === 'hi' || !!b.cover, b.key)
+        assert.equal(b.asks, b.from === 'hi' && !b.plain || !!b.cover, b.key)
         assert.equal(b.real, b.inside || b.asks, b.key) // for the rest Recto draws one
-        if (b.from !== 'pg') assert.equal(b.inside, b.from === 'se', b.key) // all of Standard Ebooks', and Hindawi's from its own server only
+        if (b.lang === 'ar') assert.ok(!b.inside, b.key) // Hindawi's come from its own server only
     }
+    // Home asks no server: what it can show is here
+    for (const r of Object.entries(CATALOGUE).flatMap(([lang, rows]) => lang === 'ar' ? [] : rows)) for (const b of r.books.slice(0, 12)) assert.ok(b.inside || !b.real, b.key)
     assert.ok(wareOf('pg1342').art) // a book of Project Gutenberg that Standard Ebooks has too
 })
 

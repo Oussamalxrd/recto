@@ -1,5 +1,5 @@
 // Recto. Copyright (C) 2026 Oussamalxrd. SPDX-License-Identifier: AGPL-3.0-only
-// The downloads of the Android app, of dictionaries and of free books: Dictionaries.java, and BookSource.java with its three sources
+// The downloads of the Android app, of dictionaries and of free books: Dictionaries.java, and BookSource.java with its four sources
 // themselves, run on this computer against the pretend places. Only the few Android classes they touch are made up here. Without a JDK
 // (JAVA_HOME or the path) this is left out.
 import test from 'node:test'
@@ -60,6 +60,7 @@ const made = {
                     case "cover": d.fetchCover(w[1], w.length > 2 ? w[2] : ""); break;
                     case "show": say("{\\"address\\":\\"" + d.show(w[1]) + "\\"}"); break;
                     case "caught": d.caught(w[1], w[2], w[3], w[4]); break;
+                    case "handed": { File f = d.room(); java.nio.file.Files.copy(java.nio.file.Paths.get(w[2]), f.toPath()); boolean ok = d.handed(w[1], f); if (!ok) f.delete(); say("{\\"handed\\":" + ok + "}"); break; }
                     case "left": d.left(w[1], false); break;
                     case "book": say("{\\"book\\":" + d.isBook(w[2], w[1]) + "}"); break;
                     case "real": say(new JSONObject().put("home", d.home()).put("host", without(d)).put("path", d.pathOf(w[1])).put("name", d.name()).put("domain", d.domain().replace("\\\\", ""))); break;
@@ -80,7 +81,7 @@ const machine = main => {
                 fs.writeFileSync(at('src', name + '.java'), text)
                 return at('src', name + '.java')
             })
-            const real = ['Dictionaries', 'BookSource', 'Hindawi', 'Gutenberg', 'StandardEbooks'].map(n => path.join(import.meta.dirname, `../android/app/src/main/java/com/oussama/recto/${n}.java`))
+            const real = ['Dictionaries', 'BookSource', 'Hindawi', 'Gutenberg', 'StandardEbooks', 'Thahabi'].map(n => path.join(import.meta.dirname, `../android/app/src/main/java/com/oussama/recto/${n}.java`))
             const built = spawnSync(exe('javac'), ['-nowarn', '-encoding', 'UTF-8', '-d', at('out'), ...sources, ...real], { encoding: 'utf8' })
             assert.equal(built.status, 0, built.stderr)
         },
@@ -328,10 +329,17 @@ test('BookSource.java', { skip, timeout: 120000 }, async t => {
         order('cover', key, 'cover.jpg')
         assert.equal((await hear(x => x.n === key && 'cover' in x)).cover, key + '.jpg')
         assert.equal(asked.at(-1), '/cache/epub/1342/images/cover.jpg')
+        const sign = 'e80c9b60fbe9897d91b4d5f613ef5802ef4a6894', se = 'se-karl-marx_friedrich-engels.the-communist-manifesto.samuel-moore'
+        order('cover', se, sign)
+        assert.equal((await hear(x => x.n === se && 'cover' in x)).cover, se + '.jpg')
+        assert.equal(asked.at(-1), `/images/covers/karl-marx_friedrich-engels_the-communist-manifesto_samuel-moore/${sign}/cover@2x.jpg`)
+        fs.rmSync(at('root', 'free-covers', se + '.jpg'))
         asked.length = 0
         order('cover', 'pg1343', '../../books.jpg') // no name of a picture
         order('cover', 'pg1343') // one that a program made
         order('cover', 'se-jane-austen.persuasion') // in the app
+        order('cover', 'se-jane-austen.persuasion', 'cover.jpg') // no sign
+        order('cover', 'th1107', 'cover.jpg') // Recto draws it
         order('state')
         await hear(x => x.coming)
         assert.deepEqual(asked, [])
@@ -372,13 +380,44 @@ test('BookSource.java', { skip, timeout: 120000 }, async t => {
             }
         }
     })
+    await t.test('thahabi.org: Get asks no server and leads to its page, and what the reader makes there is taken', async () => {
+        const host = `http://127.0.0.1:${server.address().port}`, T = 'th1107', book = at('made.epub'), none = at('none.epub')
+        fs.writeFileSync(book, bookOf(T)); fs.writeFileSync(none, 'no book')
+        const window = async () => { order('show', T); assert.equal((await hear(x => x.address)).address, host + '/book/1107') }
+        const handed = async file => { order('handed', T, file); return (await hear(x => 'handed' in x)).handed }
+        asked.length = 0
+        order('get', T)
+        assert.equal((await end(T)).kind, 'check')
+        assert.equal(await handed(book), false) // no window is open
+        await window()
+        assert.equal(await handed(none), false) // the window goes on
+        assert.equal(await handed(book), true)
+        const { kind, file } = await end(T)
+        assert.equal(kind, 'done')
+        assert.deepEqual([asked, files()], [[], [file]])
+        assert.ok(fs.readFileSync(at('root', 'inbox', file)).equals(bookOf(T)))
+        assert.deepEqual(await state(), { coming: [], here: { [T]: file } })
+        order('taken', T); fs.rmSync(at('root', 'inbox', file))
+        // or it gives an address, any at this site
+        await window()
+        order('caught', T, 'https://example.org/files/1107.epub', 'Window', 'passed=1')
+        order('caught', T, host + '/files/1107.epub?x=1', 'Window', 'passed=1')
+        const other = await end(T)
+        assert.equal(other.kind, 'done')
+        assert.deepEqual([asked, place.state.who], [['/files/1107.epub?x=1'], 'Window'])
+        order('taken', T); fs.rmSync(at('root', 'inbox', other.file))
+        await window()
+        order('left', T)
+        assert.equal((await end(T)).kind, 'cancelled')
+    })
     await t.test('each source has one host, and what is nobody\u2019s is not asked for', async () => {
         const seen = []
-        for (const key of ['hi97086179', 'pg1342', 'se-jane-austen.persuasion']) { order('real', key); const x = await hear(x => x.home); assert.equal(x.host, x.home); seen.push(x.home + x.path, x.name, x.domain) }
+        for (const key of ['hi97086179', 'pg1342', 'se-jane-austen.persuasion', 'th1107']) { order('real', key); const x = await hear(x => x.home); assert.equal(x.host, x.home); seen.push(x.home + x.path, x.name, x.domain) }
         assert.deepEqual(seen, ['https://downloads.hindawi.org/books/97086179.epub', 'Hindawi', 'hindawi.org|safahat.org',
             'https://www.gutenberg.org/ebooks/1342.epub3.images', 'Project Gutenberg', 'gutenberg.org',
-            'https://standardebooks.org/ebooks/jane-austen/persuasion/downloads/jane-austen_persuasion.epub', 'Standard Ebooks', 'standardebooks.org'])
-        for (const key of ['97086179', 'hi9708617', 'pg', 'pg1/2', 'se-jane-austen', 'se-..', 'se-a/b', '../x']) { order('get', key); assert.equal((await hear(x => x.nobody)).nobody, key) }
+            'https://standardebooks.org/ebooks/jane-austen/persuasion/downloads/jane-austen_persuasion.epub', 'Standard Ebooks', 'standardebooks.org',
+            'https://thahabi.org/book/1107', 'thahabi.org', 'thahabi.org'])
+        for (const key of ['97086179', 'hi9708617', 'pg', 'pg1/2', 'se-jane-austen', 'se-..', 'se-a/b', 'th', 'th0', 'th1/2', '../x']) { order('get', key); assert.equal((await hear(x => x.nobody)).nobody, key) }
     })
     await t.test('without a connection it says so', async () => {
         const port = server.address().port

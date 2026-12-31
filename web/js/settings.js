@@ -161,8 +161,8 @@ const thanks = go => h('div.pad.legal',
     h('h4', 'Fonts'), h('p', 'Literata, Source Serif, Source Sans, Gelasio, EB Garamond, Charis SIL, Tinos, Inter, Nunito Sans, Atkinson Hyperlegible and OpenDyslexic, all under the SIL Open Font License 1.1.'),
     h('h4', 'Dictionaries'), h('p', 'The entries in Look Up are by the authors of ', outside('https://www.wiktionary.org/', 'Wiktionary'), ', under ', outside('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'),
         '. They were shortened and rearranged for Recto, and remain under that licence. Each entry links to its page. They were taken out of Wiktionary with ', outside('https://github.com/tatuylonen/wiktextract', 'wiktextract'), ' by Tatu Ylonen, by way of ', outside('https://kaikki.org/', 'kaikki.org'), '.'),
-    h('h4', 'Free books'), h('p', 'The books in Discover come from ', outside('https://www.gutenberg.org/', 'Project Gutenberg'), ', ', outside('https://standardebooks.org/', 'Standard Ebooks'), ' and the ', outside('https://www.safahat.org/', 'Hindawi Foundation'),
-        ', each straight from there. Recto keeps none of them and is not affiliated with any of them. Their licences are in the books.'),
+    h('h4', 'Free books'), h('p', 'The books in Discover come from ', outside('https://www.gutenberg.org/', 'Project Gutenberg'), ', ', outside('https://standardebooks.org/', 'Standard Ebooks'), ', the ', outside('https://www.safahat.org/', 'Hindawi Foundation'), ' and ', outside('https://thahabi.org/', 'thahabi.org'),
+        ', each straight from there. Recto keeps none of them and is not affiliated with any of them. Their licences are in the books. The paintings on some covers are in the public domain, from ', outside('https://commons.wikimedia.org/', 'Wikimedia Commons'), '.'),
     h('h4', 'Starter book'), h('p', 'Pride and Prejudice, produced by Standard Ebooks and dedicated to the public domain.'),
     h('button.wide', { type: 'button', onclick: async () => {
         const text = await fetch('licenses.txt').then(r => r.text()).catch(() => 'The licence texts are in licenses.txt, next to the app.')

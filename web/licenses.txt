@@ -886,7 +886,7 @@ None of these books is part of Recto; each comes when the reader taps Get.
 
 Project Gutenberg (https://www.gutenberg.org): the books are under the Project
 Gutenberg License, which is in each of them
-(https://www.gutenberg.org/policy/license.html). A few of the small covers in Recto are
+(https://www.gutenberg.org/policy/license.html). Some of the small covers in Recto are
 taken from these books, most are those of Standard Ebooks. This eBook is for the use of
 anyone anywhere in the United States and most other parts of the world at no cost and with almost no
 restrictions whatsoever. You may copy it, give it away or re-use it under the terms of the
@@ -901,5 +901,14 @@ your country before using them.
 
 Hindawi Foundation (https://www.safahat.org): books and covers come straight from its own
 server. What may be done with a book stands on Hindawi's own pages in it.
+Which books there are was looked up in the Arabic E-Book Corpus by A. Hallberg, University of Gothenburg
+(CC BY 4.0, https://creativecommons.org/licenses/by/4.0/).
+
+thahabi.org (https://thahabi.org): the reader makes the file of a book on its page there.
+What may be done with it stands on that website.
+
+The paintings on Recto's own covers of free books are in the public domain: their painters died
+more than 70 years ago. The page of such a book in Recto names the painter and the painting.
+The pictures come from Wikimedia Commons (https://commons.wikimedia.org).
 
 Recto is not affiliated with any of them.

@@ -2,9 +2,10 @@
 // Getting a free book: it comes into the library, where it is like any other and syncs like any other. shelf.js says which there
 // are, discover.js shows them. Each comes straight from its source's own server when the reader taps Get, fetched by Java
 // (BookSource.java). Those servers let no other page read their files, so a browser only leads to the page of the book there.
-// A work in several volumes is fetched in parts and becomes one book here.
+// A work in several volumes is fetched in parts and becomes one book here. The books of thahabi.org are made on their pages by the reader: there
+// Get leads to the window at once (Thahabi.java).
 import { db, save, quietly } from './store.js'
-import { LANGUAGES, CATALOGUE, SOURCES, linkOf, signOf, ownedIn } from './shelf.js'
+import { LANGUAGES, CATALOGUE, SOURCES, linkOf, signOf, ownedIn, isFor } from './shelf.js'
 import { addBook, addInbox } from './importer.js'
 import { join } from './epub/join.js'
 import { openLink } from './reader.js'
@@ -82,7 +83,8 @@ const begin = b => {
 /** In a browser: the page of the book at its source, where the reader downloads it as on any website. */
 const lead = async b => {
     const { name } = SOURCES[b.from]
-    if (await dialog({ title: `Get it from ${name}`, message: `A browser doesn’t let Recto fetch books from other websites. Download the EPUB${b.volumes ? 's of all volumes' : ''} on the page of ${name}, then add ${b.volumes ? 'them' : 'it'} to your Library.`,
+    const how = b.from === 'th' ? 'Make an EPUB of the whole book on its page there and download it, then add it to your Library.' : `A browser doesn’t let Recto fetch books from other websites. Download the EPUB${b.volumes ? 's of all volumes' : ''} on the page of ${name}, then add ${b.volumes ? 'them' : 'it'} to your Library.`
+    if (await dialog({ title: `Get it from ${name}`, message: how,
         actions: [{ label: 'Cancel', cancel: true }, { label: 'Open Page', value: true }] })) globalThis.open(linkOf(b.key), '_blank', 'noopener')
 }
 
@@ -103,7 +105,7 @@ const put = async (b, j, add) => {
     j.adding = true
     const { id } = await add()
     jobs.delete(b.key)
-    if (db.books[id]) quietly(() => { db.books[id].free = signOf(b) }) // also on one that was there before
+    if (db.books[id] && isFor(b, db.books[id].title)) quietly(() => { db.books[id].free = signOf(b) }) // also on one that was there before
     save()
     got.add(b.key)
     tell(b)

@@ -1,11 +1,12 @@
 // Recto. Copyright (C) 2026 Oussamalxrd. SPDX-License-Identifier: AGPL-3.0-only
 // The free books on the screen: the Discover tab with a language, its genres and a search, two rows a day on Home, and the page of
 // a book, from where it is downloaded (free.js). Home asks no server for anything: its covers are in the app, on this device
-// already, or drawn. Those of Standard Ebooks are all in the app, also for the same books from Project Gutenberg. In Discover and on
-// the page of a book the others come from the servers of Hindawi and Project Gutenberg when they get near the screen, and then stay on
-// the device for a while. Of Project Gutenberg only those that somebody made: what a program made there, Recto draws nicer.
+// already, or drawn. In the app are the first ones of each row. In Discover and on the page of a book the others come from their own
+// source's server when they get near the screen, and then stay on the device for a while. Of Project Gutenberg only those that somebody
+// made: what a program made there, Recto draws nicer.
 import { db, save, books, today } from './store.js'
 import { LANGUAGES, CATALOGUE, GUTENBERG, linkOf, wareOf, pictureOf, fold } from './shelf.js'
+import { PAINTINGS } from './paintings.js'
 import { free, sourceOf } from './free.js'
 import { groundOf } from './importer.js'
 import { accountSheet } from './account.js'
@@ -15,14 +16,16 @@ import { openLink } from './reader.js'
 import { fromRight, quote } from './direction.js'
 import { $, h, fill, icon, iconEl, native, haptic, sheet, button, move } from './ui.js'
 
-const ROW = 12 // so many covers in a row; Show More has all
+const ROW = 12 // so many covers in a row; Show More has all. The app has the covers of so many (tests/free.test.mjs)
 let app = null
 export const bindDiscover = a => { app = a }
 
 const right = b => b.lang === 'ar'
 const rowsOf = lang => CATALOGUE[lang]
+/** Those whose books are for Home and the search too. */
+const forAll = lang => rowsOf(lang).filter(r => !r.alone)
 /** Out of its tab a row says its language too, but for English. */
-const nameOf = (lang, row) => lang === 'en' ? row.name : `${LANGUAGES[lang]} ${row.name}`
+const nameOf = (lang, row) => lang === 'en' || row.alone ? row.name : `${LANGUAGES[lang]} ${row.name}`
 
 /* ---------------------------------- covers --------------------------------- */
 
@@ -52,7 +55,7 @@ const coverOf = (b, quiet) => {
     }
     const wait = () => { if (b.asks && near) { el.dataset.n = b.key; el.picture = picture; if (!quiet) near.observe(el) } }
     if (b.inside) picture(pictureOf(b))
-    else if (here.has(b.key)) picture(here.get(b.key))
+    else if (b.asks && here.has(b.key)) picture(here.get(b.key))
     else { el.append(drawn(b)); wait() }
     return el
 }
@@ -100,8 +103,10 @@ const getButton = (b, cls) => {
     paint(el)
     return el
 }
+/** A book of thahabi.org has all there is to know on its page there, and it is made there too: a tap leads straight to it. */
+const opens = b => b.from === 'th' && !free.own(b) && free.partOf(b) === undefined ? free.get(b) : warePage(b)
 const cell = (b, quiet) => {
-    const el = h('button.ware-cell', { type: 'button', 'data-ware': b.key, onclick: () => warePage(b) },
+    const el = h('button.ware-cell', { type: 'button', 'data-ware': b.key, onclick: () => opens(b) },
         h('span.at', coverOf(b, quiet), h('i.ware-spin'), h('i.have', iconEl('check'))), h('b', { dir: 'auto' }, b.title), h('small', { dir: 'auto' }, b.author || '\u00a0'))
     paint(el)
     return el
@@ -124,19 +129,26 @@ const SAYS = {
     pg: GUTENBERG,
     se: 'The book comes straight from Standard Ebooks, who also made the cover. It is in the public domain in the United States. If you are somewhere else, check the law of your country before you get it.',
     hi: 'The book and its cover come straight from Hindawi’s server. What you may do with them stands on Hindawi’s own pages in the book.',
+    th: 'You make the file yourself on the page of thahabi.org, and Recto puts it in your Library. What you may do with it stands on that website.',
 }
+const PLAIN = {
+    se: 'The book comes straight from Standard Ebooks. It is in the public domain in the United States. If you are somewhere else, check the law of your country before you get it.',
+    hi: 'The book comes straight from Hindawi’s server. What you may do with it stands on Hindawi’s own pages in the book.',
+}
+/** The cover is Recto's own: which painting is on it. */
+const painted = ([by, years, title, place, at]) => link('Painting on the cover', `${title}. ${by} (${years})${place ? ', ' + place : ''}`, `https://www.wikidata.org/wiki/${at}`)
 const link = (label, text, url) => h('button.set-row', { type: 'button', onclick: () => { haptic(); openLink(url) } }, h('span', h('small', label), text), iconEl('right'))
 export const warePage = b => {
     haptic()
-    const facts = [['Language', LANGUAGES[b.lang]], ['Genre', b.genre]]
+    const facts = [['Language', LANGUAGES[b.lang]], ['Genre', b.genre]].filter(([, v]) => v), art = PAINTINGS[b.key]
     const s = sheet({ title: b.title, size: 'large', cls: 'ware', left: h('span'), right: button('close', 'Close', () => s.close(), 'round.fill'), body: h('div.pad',
-        h('div.ware-hero', { style: { '--tint': b.tint ?? (b.from === 'pg' ? groundOf(b.title)[0] : 'transparent') } }, h('div.at', { 'data-ware': b.key }, coverOf(b)),
+        h('div.ware-hero', { style: { '--tint': b.tint ?? (b.real ? 'transparent' : groundOf(b.title)[0]) } }, h('div.at', { 'data-ware': b.key }, coverOf(b)),
             h('h2', { dir: 'auto' }, b.title), b.author ? h('p.by', { dir: 'auto' }, b.author) : null, getButton(b, '')),
         h('div.ware-facts', facts.map(([k, v]) => h('div', h('small', k), h('b', v)))),
-        h('div.card', link('Source', sourceOf(b).name + (b.from === 'pg' && !b.volumes ? ` · No. ${b.key.slice(2)}` : ''), linkOf(b.key)), LICENCE[b.from] ? link('Licence', ...LICENCE[b.from]) : null),
+        h('div.card', link('Source', sourceOf(b).name + (b.from === 'pg' && !b.volumes ? ` · No. ${b.key.slice(2)}` : ''), linkOf(b.key)), LICENCE[b.from] ? link('Licence', ...LICENCE[b.from]) : null, art ? painted(art) : null),
         b.volumes ? h('p.quiet', `Its ${b.volumes.length} volumes are one book in your Library.`) : null,
-        b.art ? h('p.quiet', 'The cover here is the one of Standard Ebooks (CC0). The book itself is Project Gutenberg’s.') : null,
-        h('p.quiet', SAYS[b.from])) })
+        b.art === 'se' ? h('p.quiet', 'The cover here is the one of Standard Ebooks (CC0). The book itself is Project Gutenberg’s.') : null,
+        h('p.quiet', (art || b.plain) && PLAIN[b.from] || SAYS[b.from])) })
     return s
 }
 
@@ -153,7 +165,7 @@ export const homeLanguages = () => {
     return list.length || db.prefs.freeLanguages ? list : free.languages.slice(0, 1)
 }
 /** Two rows a day out of all languages in turn, and each time another genre of a language. n is the number of the day. */
-export const rowsOfDay = (languages, n, rows = rowsOf) => languages.length ? [1, 2].map(i => {
+export const rowsOfDay = (languages, n, rows = forAll) => languages.length ? [1, 2].map(i => {
     const k = n * 2 + i, lang = languages[k % languages.length]
     return [lang, rows(lang)[Math.floor(k / languages.length) % rows(lang).length]]
 }) : []
@@ -166,8 +178,10 @@ export const freeRows = () => {
     // chosen once a day: a book in a new language doesn't change them under the reader's hands
     const when = today() + JSON.stringify(db.prefs.freeLanguages)
     if (day.key !== when) day = { key: when, rows: rowsOfDay(homeLanguages(), dayNumber()) }
-    // a book the reader has already isn't offered, but one that has just come stays, with a check
-    const rows = day.rows.map(([lang, row]) => [lang, row, row.books.filter(b => !free.own(b) || free.isNew(b))]).filter(([, , list]) => list.length)
+    // a book the reader has already isn't offered, but one that has just come stays, with a check. What moves up then into the first ones
+    // may have its cover at its server only: it comes after those that can show theirs
+    const late = b => b.asks && !right(b)
+    const rows = day.rows.map(([lang, row]) => [lang, row, row.books.filter(b => !free.own(b) || free.isNew(b)).sort((a, b) => late(a) - late(b))]).filter(([, , list]) => list.length)
     const key = JSON.stringify(rows.map(([, , list]) => list.map(b => b.key)))
     if (key !== kept.key) kept = { key, els: rows.map(([lang, row, list]) =>
         band(`free-${lang}-${row.id}`, nameOf(lang, row), lang === 'en' ? 'Free books' : `Free books in ${LANGUAGES[lang]}`, list, () => {
@@ -185,7 +199,7 @@ const sources = row => [...new Set(row.books.map(b => sourceOf(b).name))].sort()
 
 /* ------------------------------------ tab ---------------------------------- */
 
-const all = free.languages.flatMap(l => rowsOf(l).flatMap(r => r.books))
+const all = free.languages.flatMap(l => forAll(l).flatMap(r => r.books))
 let index
 export const search = (text, lang, list = all) => {
     index ??= new Map(all.map(b => [b, fold(b.title + ' ' + b.author)]))
@@ -210,7 +224,7 @@ const show = top => {
         const { lang, row } = inside
         const whole = h('div.shelf.wares', row.books.map(b => cell(b)))
         fill(root, h('header', button('left', 'Back', () => { haptic(); discoverBack() }, 'round')),
-            h('div.whole-head', h('h1', nameOf(lang, row)), h('p.quiet', `${row.books.length} free books from ${sources(row)}`)), whole)
+            h('div.whole-head', h('h1', nameOf(lang, row)), h('p.quiet', row.alone ? `${row.books.length} books. Tap one, and make an EPUB of it on the page that opens.` : `${row.books.length} free books from ${sources(row)}`)), whole)
     } else front(root)
     drew = `${inside?.lang}/${inside?.row.id}`
     app.edge(root)
@@ -230,7 +244,7 @@ const front = root => {
     } }, LANGUAGES[l])))
     const rows = () => rowsOf(chosen()).map((r, i, { [i - 1]: before }) => {
         const by = sources(r)
-        return band(r.id, r.name, before && sources(before) === by ? null : 'From ' + by, r.books, () => { haptic(); left = root.scrollTop; inside = { lang: chosen(), row: r }; show(0) })
+        return band(r.id, r.name, r.alone ? 'You make the file on its own page' : before && sources(before) === by ? null : 'From ' + by, r.books, () => { haptic(); left = root.scrollTop; inside = { lang: chosen(), row: r }; show(0) })
     })
     const run = () => {
         const q = input.value.trim()

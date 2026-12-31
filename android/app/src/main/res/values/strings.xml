@@ -6,6 +6,10 @@
     <!-- the window for the page of a source, SourcePage.java -->
     <string name="check_title">%1$s has a question</string>
     <string name="check_note">Answer it here, and the book downloads.</string>
+    <!-- and for one where the reader makes the file -->
+    <string name="make_note">Make an EPUB of the whole book here, and Recto puts it in your Library.</string>
+    <string name="make_other">Recto needs an EPUB of the book. Choose EPUB on the page.</string>
+    <string name="make_lost">Recto couldn’t take this file. Try again, or download it in your browser and add it to your Library.</string>
     <string name="check_close">Close</string>
     <string name="widget_about">The book you are reading, and today’s goal</string>
     <string name="widget_empty">Open a book in Recto</string>
