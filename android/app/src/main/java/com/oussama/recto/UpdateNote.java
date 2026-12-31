@@ -15,14 +15,14 @@ import android.content.SharedPreferences;
 import android.util.Log;
 
 /**
- * The notification that a new version is there, also while Recto is closed. About once a day Android lets it ask GitHub, at a moment
- * that suits the phone: with internet, and not on a low battery. It only asks if it could also tell. Each version is told once.
+ * The notification that a new version is there, also while Recto is closed. Android lets it ask GitHub about every hour, less often if
+ * it saves battery: with internet, and not on a low battery. It only asks if it could also tell. Each version is told once.
  * The reader's wish is kept here and not in the library, because no page is open then.
  */
 public class UpdateNote extends JobService {
     static final String OPEN = "com.oussama.recto.UPDATE_FOUND";
     private static final String WISH = "updateNote", TOLD = "updateTold", TAG = "Recto";
-    private static final int ID = 2, JOB = 1; // the job waits from one version of Recto to the next: other terms need another number
+    private static final int ID = 2, JOB = 2, DAILY = 1; // the job waits from one version of Recto to the next: other terms need another number. DAILY is the one of 1.5.1 to 1.5.3
     private static final long HOUR = 3600_000L;
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("app", Context.MODE_PRIVATE); }
@@ -39,13 +39,13 @@ public class UpdateNote extends JobService {
     static void plan(Context c) {
         try {
             JobScheduler jobs = c.getSystemService(JobScheduler.class);
+            jobs.cancel(DAILY);
             if (!wanted(c) || BuildConfig.TRIAL && !Drive.pretends(c)) { jobs.cancel(JOB); return; } // Recto Test asks nobody
             if (jobs.getPendingJob(JOB) != null) return;
             jobs.schedule(new JobInfo.Builder(JOB, new ComponentName(c, UpdateNote.class))
-                    .setPeriodic(24 * HOUR, 8 * HOUR) // somewhere in the last eight hours of each day, counted from now
+                    .setPeriodic(HOUR)
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setRequiresBatteryNotLow(true)
-                    .setBackoffCriteria(HOUR, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
                     .setPersisted(true)
                     .build());
         } catch (RuntimeException e) { Log.w(TAG, "no look for updates", e); }
@@ -63,7 +63,7 @@ public class UpdateNote extends JobService {
             getMainExecutor().execute(() -> {
                 if (running != job) return; // stopped meanwhile
                 running = null;
-                jobFinished(job, !answered); // no answer: once more in an hour or later
+                jobFinished(job, false); // no answer: the next hour asks again
             });
         });
         return true;
@@ -72,7 +72,7 @@ public class UpdateNote extends JobService {
     @Override
     public boolean onStopJob(JobParameters job) {
         running = null;
-        return true;
+        return false; // the next hour asks again
     }
 
     /** version: the newest one if it is newer than this, else null. */

@@ -37,7 +37,8 @@ import java.util.regex.Pattern;
 
 /**
  * Updates from this app's GitHub releases: the newest asset named Recto-x.y.apk.
- * Looked up when the app opens, at most every six hours, by hand in Account, and about once a day while it is closed (UpdateNote.java).
+ * Looked up when the app is started or come back to (LookTime.java says when it is time again), by hand in Account, and in the
+ * background about every hour, less often if Android saves battery (UpdateNote.java).
  * The file is only installed when it is this app, newer, and signed with the same key.
  * Android asks to confirm the first time; after that it may update without asking.
  * What was found is written down: the offer has to be there at every start, not only after a look at GitHub.
@@ -46,7 +47,6 @@ final class Updater {
     /** Forks: point this at your own repository. */
     static final String REPO = "Oussamalxrd/recto";
     private static final Pattern ASSET = Pattern.compile("^Recto-(\\d+(?:\\.\\d+)*)\\.apk$");
-    private static final long EVERY = 6 * 3600_000L;
     private static final String TAG = "Recto", FULL = "This phone has too little free space";
 
     private static Updater self;
@@ -61,7 +61,7 @@ final class Updater {
     private Consumer<String> listener;
     private JSONObject state = new JSONObject();
     private String version, url, notes, digest;
-    private boolean busy;
+    private boolean busy, opened; // opened: Recto was on the screen since this process began
 
     private Updater(Context app) {
         this.app = app;
@@ -109,9 +109,12 @@ final class Updater {
         if (listener != null) listener.accept(state.toString());
     }
 
+    /** Recto comes to the screen. The first time in this process is a fresh start, also if the job or the widget had begun it. */
     void maybeCheck() {
         if (BuildConfig.TRIAL) return;
-        if (System.currentTimeMillis() - prefs.getLong("updateCheck", 0) > EVERY) check(false);
+        boolean fresh = !opened;
+        opened = true;
+        if (LookTime.due(System.currentTimeMillis(), prefs.getLong("updateCheck", 0), fresh)) check(false);
     }
 
     /** answered: GitHub said something. version is the newest one if it is newer than this, else null. */

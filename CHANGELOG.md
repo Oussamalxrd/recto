@@ -2,6 +2,13 @@
 
 The section of a version becomes its release notes, which the app shows with the update. Its first line, if it has 30 characters or fewer, also stands on the card on Home.
 
+## 1.5.4
+
+New versions show up sooner
+
+- Recto looks for a new version when you start it, if it last did more than 5 minutes ago, and when you come back to it after more than an hour. Before, it waited six hours.
+- While it is closed, it now looks about every hour, less often if Android saves battery. Before, it was about once a day. You still get one notification for each version, and you can turn it off under Settings, Notify Me About Updates.
+
 ## 1.5.3
 
 More classical Islamic books

@@ -106,7 +106,7 @@ Then raise the version in `web/js/version.js` (the only place), add a section to
 
     node tools/release.cjs
 
-It builds, signs, pushes and publishes the release. Phones offer it within six hours of use, or at once through Account > Updates. While Recto is closed, a notification tells of it within about a day.
+It builds, signs, pushes and publishes the release. Phones offer it when Recto is started, if GitHub was last asked more than 5 minutes ago, or when the reader comes back to it after more than an hour. Account > Updates asks at once. In the background Recto looks about every hour, less often if Android saves battery, and tells of it with a notification.
 
 A fork needs its own name and icon, its own key, its own package name in `android/app/build.gradle.kts`, and its own repository in `Updater.java`.
 
@@ -181,7 +181,7 @@ How it works: every device writes one file and reads the others', so nothing is 
 | `web/js/start.js` | what the page says where the web view or browser is too old for Recto, in old JavaScript |
 | `web/js/news.js` | the rows of "What's New", and when that page shows |
 | `web/js/demos.js`, `demo.js` | "Show Me" on that page: the steps of each demonstration, and the small screen that plays them with Recto's own parts |
-| `android/` | the shell: file access, system bars, brightness, volume keys, haptics; `Updater.java`, `Drive.java`, `GoalNote.java`, `UpdateNote.java` (the daily look for a new version and its notification), `Posting.java` (the permission for both), `Widget.java` (the Home Screen), `Photo.java` (the reader's picture, from the phone or the Google account), `AppIcon.java` (the launcher's entries), `Shared.java` (lends books to the app chosen for sharing), `Dictionaries.java` (the dictionaries of Look Up), `Gutenberg.java`, `StandardEbooks.java`, `Hindawi.java` and `Thahabi.java` (free books, each from its own server, on `BookSource.java`), `SourcePage.java` (the page of a source in a window) |
+| `android/` | the shell: file access, system bars, brightness, volume keys, haptics; `Updater.java`, `Drive.java`, `GoalNote.java`, `UpdateNote.java` (the hourly look for a new version and its notification), `LookTime.java` (when to look as Recto is opened), `Posting.java` (the permission for both), `Widget.java` (the Home Screen), `Photo.java` (the reader's picture, from the phone or the Google account), `AppIcon.java` (the launcher's entries), `Shared.java` (lends books to the app chosen for sharing), `Dictionaries.java` (the dictionaries of Look Up), `Gutenberg.java`, `StandardEbooks.java`, `Hindawi.java` and `Thahabi.java` (free books, each from its own server, on `BookSource.java`), `SourcePage.java` (the page of a source in a window) |
 | `CLAUDE.md` | notes for working on this with Claude Code |
 | `docs/screenshots/` | the pictures in this file and on the project page, each for light and dark |
 | `index.html`, `privacy.html` | the project's web pages; Google requires both for the sign-in |

@@ -836,6 +836,7 @@ public class RectoActivity extends Activity {
                 root.invalidate();
                 web.evaluateJavascript("recto.insets(" + insets + ")", null);
                 tellStatus();
+                web.evaluateJavascript("recto.update(" + Updater.of(RectoActivity.this).now() + ")", null); // GitHub may have answered while the page was starting
                 for (String call : waiting) web.evaluateJavascript(call, null);
                 waiting.clear();
             });
