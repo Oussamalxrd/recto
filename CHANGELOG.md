@@ -8,7 +8,8 @@ Better Arabic in Look Up
 
 - Arabic can be explained in German now, as in English and French. It is a download of its own, 4 MB, under Settings, Dictionaries.
 - Arabic in French is new and no longer Beta: nearly every word on a page has a meaning now. If you have it already, Dictionaries offers the update.
-- The most common meaning comes first, and the many forms of Arabic words are found in both, with their prefixes and endings.
+- Meanings are short translations, the most common one first. The many forms of Arabic words are found in both, with their prefixes and endings.
+- Very common words such as لماذا, أحد and حدث open the right card at once, also in Arabic explained in English.
 
 ## 1.6
 

@@ -145,6 +145,17 @@ const ROUND = [['مَالَ', null, /^\s+(?:[إا]لى|عن|على|نحو|به|�
     ['مَالِك', /(?:^|\s)(?:يا|بن|ابن)\s+$/, /^\s+(?:ال|بن\s|ابن\s)/, 12]] // "مالك الحزين", "مالك بن أنس": not "your money"
 const round = (w, before, after) => ROUND.reduce((n, [entry, a, b, points]) => n + (entry === w && (a?.test(before) || b.test(after)) ? points : 0), 0)
 
+/** Very common words that weigh too little beside another reading of their letters: entry -> [points, where it stands]. "لماذا" is why and not
+ *  "for what", "فلما" and when, "أحد" someone and no sharper one. alone: without the article, bare: with nothing behind it, led: with و or ف
+ *  before it, or what stands before or behind; the last is how the meaning begins, where two entries have the same vowels. */
+const COMMON = { 'لِمَاذَا': [16], 'لَمَّا': [9, 'led'], 'أَحَد': [24, null, null, /^noun: (?:a person|one)/], 'مَتَى': [30, null, null, /^adverb: when/], 'ذَات': [10], 'كُلّ': [4], 'حَال': [13], 'مُطْرَان': [4], 'كَذَٰلِكَ': [9], 'لِأَنَّ': [6], 'أَوَّلًا': [12],
+    'حَدَثَ': [8, 'bare'], 'حَزْم': [8], 'أَوْلَى': [24, 'alone'], // "أولى بك": worthier; "الأولى" stays the first one
+    'فَهِمَ': [12, /(?:^|\s)(?:[وف]?(?:لما|قد|لقد|لو|[إا]ذا|كما)|ثم|الذي)\s+$/, /^\s+(?:ذلك|هذا|هذه)(?![\u0621-\u064a])/] } // "لو فهم الناس"; else "so they"
+const common = ({ w, k, p, s }, { parts }, tail, before, after) => {
+    const [points, where, behind, says] = COMMON[w] ?? []; if (!points || says && !says.test(p + ': ' + s[0]?.t) || w === 'أَوْلَى' && k !== 'a') return 0
+    return !where || where === 'led' && parts.length || where === 'bare' && !tail || where === 'alone' && !parts.includes('ال') || where.test?.(before) || behind?.test(after) ? points : 0
+}
+
 /** Two readings of the same letters: how likely the first one is beside the second.
  *  A word in ة is a thing before it is a woman: "محبة" is love and "معاونتهم" their help, no lover and no helper. The learned are scholars.
  *  described: the word before is one that an adjective here may belong to, or 2 if it asks for one: "القوة العقلية". */
@@ -219,7 +230,7 @@ async function read(dict, word, before, who = false, next = false, after = '') {
             own.forEach((x, i) => {
                 const entry = JSON.parse(x), about = { who: who && entry.w === 'مَنْ', short: middle.length === 1, alone: /^(?:أَنْ|إِنْ|لٰكِنْ|كَأَنْ)$/.test(entry.w), // "لأنها" is from أَنَّ
                     id: middle + ' ' + i, verb: entry.k === 'v', noun: nominal(entry.k), adjective: entry.k === 'a', past: entry.k === 'v', name: !!entry.n, little: LITTLE.test(entry.p), subject: SUBJECT.has(entry.w), own: true, kind: entry.k, woman: !!entry.fe || entry.q < 6 && /^female/.test(entry.s[0]?.t), twin: own.length > 1, deed: +/^.o.$/.test(shapeOf(entry.w).signs.join('')) }
-                consider(shapeOf(entry.w), entry.q + (tail ? 0 : round(entry.w, before, after)), about, async () => ({ entry, ...isPast(entry) && { relation: 'past tense: he', itself: true } }))
+                consider(shapeOf(entry.w), entry.q + (tail ? 0 : round(entry.w, before, after)) + common(entry, front, tail, before, after), about, async () => ({ entry, ...isPast(entry) && { relation: 'past tense: he', itself: true } }))
             })
             for (const l of (await dict.form(middle)).map(x => link(middle, x))) {
                 const said = relations[l.relation], verb = l.kind === 'v' && !/participle|verbal noun|accusative/.test(said), little = l.kind === 'l'

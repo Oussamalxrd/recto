@@ -12,7 +12,7 @@
 // Arabic itself in German or French: those editions have few pages of it, which stay and go first, and the rest goes through English (through.mjs).
 //
 //   entry: as in source.mjs, without examples of its own, synonyms and origin, and
-//          v 1 the meanings came through English, 2 some of them did (Arabic); b the word whose page it is from, if that isn't the word itself; h how much its own dictionary says (German, for compounds);
+//          v 1 the meanings came through English, 2 some of them did, 3 through FreeDict's English (Arabic); b the word whose page it is from, if that isn't the word itself; h how much its own dictionary says (German, for compounds);
 //          fe 1 a woman, to 1 a verb whose form isn't known (Arabic); s may be empty there, where a reading that is left out would make a wrong one the first
 import fs from 'node:fs'; import path from 'node:path'
 import { everything, write } from './file.mjs'; import { slice, slices } from './slices.mjs'; import { reader, tidy, shorten } from './source.mjs'; import { link } from './link.mjs'; import { bridge } from './through.mjs'; import { little } from './little.mjs'
@@ -20,7 +20,7 @@ import { unlink } from '../../web/js/dictionary/lookup.js'
 import { fold as foldArabic, shapeOf, page } from '../../web/js/dictionary/arabic.js'
 import { languages } from './languages.mjs'
 
-const MOST = { text: 200, senses: 12, examples: 3, example: 130, words: 5 }
+const MOST = { text: 200, senses: 12, brief: 6, examples: 3, example: 130, words: 5 }
 
 /* ------------------------------------------ what kind of word ------------------------------------------ */
 
@@ -47,7 +47,7 @@ const FORM = {
     de: /^(?:(?:\d\. |Plural|Singular|Genitiv|Dativ|Akkusativ|Nominativ|Präteritum|Partizip|Komparativ|Superlativ|Gerundium|Imperativ|Infinitiv|past|simple|present)[^.]* (?:des|der|von|vom|zu|of) |(?:Dekliniert|Konjugiert|Flektiert)e Form)/i,
 }
 const NAMES = /^(?:(?:an?|the|ein|une?) )?(?:\p{Ll}+ )?(?:surname|Nachname|deutscher Nachname|Nom de famille|Familienname|Patronyme)\b/iu
-const EMPTY = /^\S+ \+ \S+$|^(?:Used (?:other than|only)|Ne s’emploie que|Sens (?:manquant|à préciser)|Définition (?:manquante|à compléter)|à préciser|\(?Deprecated|This term needs|The meaning of this term)|ou à compléter|^Vorlage:|^(?:Nom (?:d[’']action|verbal)|Participe (?:actif|passif))\b|[Mm]anquante ou incomplète/
+const EMPTY = /^\S+ \+ \S+$|^(?:Used (?:other than|only)|Ne s’emploie que|Sens (?:manquant|à préciser)|Définition (?:manquante|à compléter)|à préciser|\(?Deprecated|This term needs|The meaning of this term)|ou à compléter|^Vorlage:|^Verbalsubstantiv von|^(?:Nom (?:d[’']action|verbal)|Participe (?:actif|passif))\b|[Mm]anquante ou incomplète/
 // "Nom verbal : le fait de أَذِنَ ('aVina)": no meaning, and the letters in brackets are a way to type Arabic
 const bare = s => s.replace(/^(?:\s*(?:→|[:;,.])\s*)+/, '').replace(/\s*\((?:voir|cf)[^)]*\)/g, '').replace(/(?<=[\u0621-\u0652])\s*\([^)]*\)/g, '').trim()
 // the French Wiktionary writes an Arabic example a second time in those letters: "مِنْ عَالٍ ' ' (min 3âlĩ)". One that has others left is no example
@@ -165,7 +165,7 @@ async function throughEnglish(folder, code) {
 /* ------------------------------------------------ one pair ------------------------------------------------ */
 
 // FreeDict is under the GPL, version 2 or later, and CC BY-SA 4.0 may be taken into version 3 of it, and only into that one. So what is made out of both is under GPL 3
-const CROSSED = { licence: 'GPL 3.0', licenceUrl: 'https://www.gnu.org/licenses/gpl-3.0.html', other: { en: { source: 'Wiktionary', site: 'https://en.wiktionary.org/', part: 'Arabic' } } }
+const CROSSED = { licence: 'GPL 3.0', licenceUrl: 'https://www.gnu.org/licenses/gpl-3.0.html', other: { en: { source: 'Wiktionary', site: 'https://en.wiktionary.org/', part: 'Arabic' }, free: { source: 'FreeDict', site: 'https://freedict.org/' } } }
 
 const source = into => into === 'ar' ? languages.en : languages[into]
 
@@ -177,7 +177,7 @@ export async function buildPair(folder, id, { deflate, block } = {}) {
     const { words, forms, relations, count } = code === 'ar' ? await fromArabic(parts) : await fromLatin(parts)
     const date = fs.statSync(path.join(folder, 'source', 'slices', `${edition.edition}-tables.jsonl.gz`)).mtime.toISOString().slice(0, 10)
     const meta = { format: 1, ...own.meta.ranked && { ranked: 1 }, lang: code, into, name: lang.name, source: edition.source, site: edition.site, licence: edition.licence, licenceUrl: edition.licenceUrl, ...code === 'ar' && CROSSED, date,
-        changes: 'Shortened and rearranged for Recto; extracted with wiktextract, kaikki.org' + (code === 'ar' ? '; partly put together through English, with the help of FreeDict Arabic-English 0.6.3 by Arabeyes.org (GPL 2.0 or later). What is from Wiktionary is under CC BY-SA 4.0' : ''), count, relations }
+        changes: 'Shortened and rearranged for Recto; extracted with wiktextract, kaikki.org' + (code === 'ar' ? '; partly put together through English, the most common words by hand, and a few with the help of FreeDict Arabic-English 0.6.3 by Arabeyes.org (GPL 2.0 or later). What is from Wiktionary is under CC BY-SA 4.0' : ''), count, relations }
     return { ...await write({ meta, words, forms, deflate, block }), count }
 }
 
@@ -271,6 +271,7 @@ async function fromArabic({ folder, into, own }) {
     for (const [word, list] of theirs) { const k = foldArabic(word), l = by.get(k); if (l) l.push(...list); else by.set(k, [...list]) }
     const same = new Map; own.words.forEach(([key, text]) => { const e = JSON.parse(text), o = { key, e, kind: kindOf(e), shape: shapeOf(e.w), got: [] }, l = same.get(key); if (l) l.push(o); else same.set(key, [o]) })
     const cross = await bridge({ folder, into, near, RAW, back: (await pages(folder, into, 'en')).pages })
+    const known = new Set(everything(fs.readFileSync(path.join(folder, into + '.dictionary'))).words.map(([, t]) => JSON.parse(t).w))
     const words = []; let no = 0
     for (const [key, there] of same) {
         const from = tables.get(key), alike = (a, b) => near(a.kind, b.kind) >= 10
@@ -291,14 +292,19 @@ async function fromArabic({ folder, into, own }) {
             best?.got.push(y)
         }
         for (const o of there) {
-            let s = together(o.got), b = o.got.find(y => y.raw.word !== page(o.e.w))?.raw.word, v // the French edition writes the vowel signs in the titles of its pages, too
+            const long = together(o.got); let s = briefly(long, into, o.kind, known), b = o.got.find(y => y.raw.word !== page(o.e.w))?.raw.word, v // the French edition writes the vowel signs in the titles of its pages, too
             const few = little(into, o.e)
             if (few) { s = few; v = 1; count.through++ }
-            else if (s.length) { const all = 'nmav'.includes(o.kind) ? withEnglish(s, o.x.s) : { s }; /* a page knows a preposition better */ count.own++; if (all.more) v = 2; s = all.s }
-            else if (o.x.s.length) {
-                const own = o.table && there.filter(z => alike(z, o)).length === 1 && fromTable(o.table), fresh = own && !o.x.s.some(x => says(own.s[0].t, x)) ? own.s : [], all = o.x.s[0].no ? [...fresh, ...o.x.s] : [...o.x.s, ...fresh]
-                s = all.map(({ t }) => ({ t })); v = 1; count[o.x.free ? 'free' : 'through']++ }
-            else if (o.table && there.filter(z => alike(z, o)).length === 1) { ({ s, b } = fromTable(o.table)); count.table++ }
+            else {
+                // its own page, then the words it stands under there, then English, and FreeDict if there is nothing else
+                const own = o.table && there.filter(z => alike(z, o)).length === 1 && fromTable(o.table)
+                if (s.length || own && !o.x.s.length || own && o.x.free) { if (!s.length) { ({ s, b } = own); count.table++ } else count.own++; if (!o.x.free) { const all = 'nmav'.includes(o.kind) ? withEnglish(s, o.x.s) : { s }; /* a page knows a preposition better */ if (all.more) v = 2; s = all.s } }
+                else if (o.x.s.length) {
+                    const fresh = own && !o.x.s.some(x => says(own.s[0].t, x)) ? own.s : []
+                    s = [...o.x.s.filter(x => !x.no), ...fresh, ...o.x.s.filter(x => x.no)].map(({ t }) => ({ t })); v = o.x.free ? 3 : 1; count[o.x.free ? 'free' : 'through']++ }
+                else if (long.length) { // nothing short anywhere: the beginning of what the page says, "chercher à se faire tuer"
+                    const t = long.map(m => m.t.split(/[,;:(]|…/)[0].replace(/[.\s]+$/, '')).find(t => t.split(' ').length < 9 && !/^(?:jemand|Formel|Fragepart|Nom d)|\p{Script=Arabic}|\\/u.test(t)); if (t) { s = [{ t: into === 'fr' && o.kind !== 'm' ? t[0].toLowerCase() + t.slice(1) : t }]; count.own++ } }
+            }
             const { w, p, n, k, i, g, r, q, f } = o.e
             words.push([key, JSON.stringify({ w, p, ...k && { k }, ...n && { n }, ...i && { i }, ...g ? { g } : k === 'v' && /^(?:\([^)]*\) )?to /.test(o.e.s[0].t) && { to: 1 }, ...r && { r }, ...f && { f }, s: s.slice(0, MOST.senses + 4), q, ...b && { b }, ...v && { v }, ...q < 6 && /^female/.test(o.e.s[0].t) && { fe: 1 } }), -no++])
         }
@@ -311,13 +317,38 @@ const says = (t, x) => { const all = (t.match(/\p{L}+/gu) ?? []).map(stem); retu
 /** The French pages are out of a dictionary of 1860, and "to appoint" begins there with "to pierce". All of a page stays; but what English says as well
  *  goes first, and what it doesn't have, such as the spring that is called عين, comes after that. */
 function withEnglish(s, found) {
-    const more = found.filter(x => x.n >= 3 && !s.some(m => says(m.t, x))).slice(0, 4), rank = new Map(more.map(x => [{ t: x.t }, x.no]))
-    const yes = s.filter(m => !/:$/.test(m.t)).filter(m => { const x = found.find(x => says(m.t, x)); if (x) rank.set(m, x.no - .5); return x })
-    if (!yes.length && !more.length) return { s }
-    const top = s.find(m => !/:$/.test(m.t)); if (![...rank.values()].some(n => n <= 0)) rank.set(top, .1) // nothing was found for the first meaning, so what the page begins with is the first: "Hand" is not in "an appendage of a body"
-    const rest = s.filter(m => !rank.has(m) && !(yes.length && /:$/.test(m.t))) // "Trou:" heads those below it, which may stand elsewhere now
-    const first = [...rank].sort((a, b) => a[1] - b[1]).map(([m]) => m) // in the order the English entry has them
-    return { s: [...first, ...rest].slice(0, MOST.senses + more.length), more: more.length > 0 }
+    const more = found.filter(x => x.n >= 2.5 && !s.some(m => says(m.t, x))).slice(0, 3), rank = new Map
+    for (const m of s) { const x = found.find(x => says(m.t, x)); if (x) rank.set(m, x.no) }
+    const yes = rank.size ? [...rank].sort((a, b) => a[1] - b[1]).map(([m]) => m) : s.slice(0, 1) // in the order the English entry has them
+    return { s: [...yes, ...more.map(({ t }) => ({ t })), ...s.filter(m => !yes.includes(m))].slice(0, MOST.brief), more: more.length > 0 }
+}
+const WORDS = { de: 2, fr: 3 }, ROLE = { de: /^(?:jemand\w*|etwas|einen?|eine[mrs]?|der|die|das|den|dem) /i, fr: /^(?:(?:une?|les?|la|des|du) |l')(?=\p{L})/iu }
+const OBJECT = / (?:(?:à|de|d'|contre|avec|pour|sur|en|dans|par) ?)?(?:quelqu'un|quelque chose|qqn|qqch|q{1,2}c|autrui|etwas|jemande[nmrs]|an jemanden|eine chose)$/iu
+/** Of a page of the other edition only what is a translation: "ordonner, donner ordre, commander quelque chose à quelqu'un, avec accusatif" is
+ *  ordonner, donner ordre, commander. What describes the word, "Schriftstück, das etwas beglaubigt", is left out. */
+export function briefly(s, into, kind, known = new Set) {
+    const out = [], taken = new Set
+    for (const m of s) {
+        if (/:$/.test(m.t)) continue
+        let t = m.t.replace(/’/g, "'").replace(/\(.*?\)|\[.*?\]|\(.*$|„.*$|«.*$/g, ' ').replace(/^(?:Par (?:extension|analogie)|Au figuré|sonst|Militär) /, ''); const cut = /…$/.test(t), list = []
+        const all = (kind === 'v' ? t.replace(/ et (?=(?:se |s'|faire )?\p{L}+(?:er|ir|re)(?: |$))/gu, ', ') : t).split(/(?<=[;:.])|[,…]|\bou\b(?= )|\boder\b| \/ /).map(p => p.replace(/\s+/g, ' ').trim()); if (cut && all.length > 1) all.splice(all.findLastIndex(Boolean))
+        let off = false // "Wort, mit dem etwas benannt wird, eines Dinges, Ortes": what comes after a description belongs to it, up to the next semicolon
+        for (let p of all) {
+            const end = /[;:.]$/.test(p), no = () => { off = !end && (into === 'de' || list.length > 0) }; if (off) { off = !end; continue } p = p.replace(/[;:.]+$/, '').trim()
+            if (!p || /\p{Script=Arabic}|\d/u.test(p)) { if (p && !list.length) break; continue } // "fils de علي", "avec accusatif ou بِ"
+            for (let was; was !== p;) { was = p; p = p.replace(OBJECT, '').replace(into === 'de' && kind !== 'v' || into === 'fr' ? ROLE[into] : /^$/, '').replace(into === 'fr' ? / (?:de|d'|à|avec|en|sur|pour|dans|par)$/ : /^$/, '').trim() }
+            if (!p || into === 'fr' && /^(?:(?:être|devenir|avoir|faire|rendre|se|plus .*)$|(?:le|la|les)? ?plus )/i.test(p) && kind !== 'a' || /^(?:qui|que|qu'|dont|où|ce|cet|cette|ceux|celui|celle|tout ce|toute? |quelqu|quelque|avec|surtout|se dit|en parlant|etc|comme|par exemple|aussi|ainsi|mais|et|il|elle|on|particule|pluriel|comparatif|nom |accus|dans|der|die|das|dass?|wie|jemand|ein|eine|einer|mit|durch|am|im|in|zu|um|von|beim?|für|Formel|Ehefrau)(?![\p{L}])/iu.test(p) && !(kind !== 'v' && kind !== 'n' && kind !== 'a' && kind !== 'm') || /(?:^| )(?:quelqu'un|quelque chose|etwas|jemand\w*|qui|que|dont|lequel|laquelle)(?: |$)/.test(p)) { no(); continue }
+            if (into === 'fr' && /^(?:collectif|(?:au )?(?:pluriel|singulier|masculin|féminin|duel)|sans pluriel|de là|par Dieu|d'une? )/i.test(p)) continue // what a dictionary says about a word
+            const size = p.split(' ').filter(w => !/^(?:sich|se|zu|ne|pas)$/i.test(w)).length; if (size > WORDS[into]) { no(); continue }
+            if (into === 'de' && (kind === 'n' ? !/^\p{Lu}/u.test(p.split(' ').at(-1)) : kind === 'v' ? !/n$/.test(p) : false)) continue
+            if (into === 'fr' && kind === 'v' && !/^(?:(?:se|ne|y|en) |s'|n'|se )*\p{L}+(?:er|ir|re)(?: |$)/iu.test(p)) continue
+            const low = p[0].toLowerCase() + p.slice(1), first = p.split(/[ '-]/)[0]; if (into === 'fr' && kind !== 'm' && !(known.has(first) && !known.has(first[0].toLowerCase() + first.slice(1)))) p = low
+            const k = p.toLowerCase(); if (!taken.has(k) && list.length < 4) { taken.add(k); list.push(p) }
+        }
+        const { l, ...rest } = m, labels = l?.filter(x => x.length < 17 && !/[,;]|^Absolument/.test(x)) ?? []
+        if (list.length) out.push({ ...rest, ...labels.length && { l: labels }, t: list.join(', ') })
+    }
+    return out
 }
 /** The ways a page writes its word with vowel signs. */
 const vowels = ({ word, forms, raw_tags, head }, key) => [word, ...(forms ?? []).filter(f => !f.tags?.length || f.tags.includes('canonical')).map(f => f.form), ...raw_tags ?? [], ...head?.match(/[\u0621-\u0652\u0670\u0671]+/g) ?? []].map(w => shapeOf(w ?? '')).filter(s => s.key === key && s.signs.some(c => c !== '.'))

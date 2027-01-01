@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import zlib from 'node:zlib'
 import { build } from '../tools/dictionary.mjs'
 import { open, everything } from '../tools/dictionary/file.mjs'
-import { buildPair } from '../tools/dictionary/pairs.mjs'
+import { briefly, buildPair } from '../tools/dictionary/pairs.mjs'
 import { partsOf } from '../tools/dictionary/through.mjs'
 import { little } from '../tools/dictionary/little.mjs'
 import { ar, de, en } from '../tools/dictionary/languages.mjs'
@@ -21,10 +21,11 @@ const slice = (name, lines) => fs.writeFileSync(at(`source/slices/${name}.jsonl.
 const kalima = (w, pos, glosses, more = []) => ({ word: w.replace(/[\u064b-\u0652\u0670]/g, ''), pos, lang_code: 'ar', senses: glosses.map(g => ({ glosses: [g] })), forms: [{ form: w, tags: ['canonical'] }, ...more] })
 const made = async (code, lang, entries) => fs.writeFileSync(at(code + '.dictionary'), (await build(entries, lang, { date: '2026-10-30' })).bytes)
 await made('ar', ar, [
-    kalima('عَيْن', 'noun', ['eye (organ)', 'spring (of water)']), kalima('عَيْن', 'noun', ['Name of the eighteenth letter of the Arabic alphabet']),
+    kalima('عَيْن', 'noun', ['eye (the organ)', 'spring (of water)']), kalima('عَيْن', 'noun', ['Name of the eighteenth letter of the Arabic alphabet']),
     kalima('ضِفَّة', 'noun', ['shore, bank']), kalima('مَصْرِف', 'noun', ['bank (financial institution)']), kalima('قَلْب', 'noun', ['heart']),
     kalima('كَبُرَ', 'verb', ['to be or become big']), kalima('أَكْبَر', 'adj', ['bigger']), kalima('طَيْر', 'noun', ['birds'], [{ form: 'طُيُور', tags: ['plural'] }]),
-    kalima('سِوَار', 'noun', ['an ear ornament of pearl or silver']), kalima('فِي', 'prep', ['in']), kalima('بُومَة', 'noun', ['nocturnal creature with large eyes']),
+    kalima('سِوَار', 'noun', ['an ear ornament of pearl or silver']), kalima('فِي', 'prep', ['in']), kalima('بُومَة', 'noun', ['singulative of بُوم (būm): an owl']), kalima('جُبْن', 'noun', ['the dealer in cheese']),
+    kalima('لِمَاذَا', 'adv', ['why']), kalima('نَهْر', 'noun', ['river']), kalima('أَيّ', 'noun', ['what, sign']),
 ])
 const word = (word, pos, pos_title, text, more = {}) => ({ word, pos, pos_title, lang_code: 'de', senses: [{ glosses: [text], sense_index: '1' }], ...more })
 await made('de', de, [word('Auge', 'noun', 'Substantiv', 'Organ zum Sehen'), word('Vogel', 'noun', 'Substantiv', 'Tier mit Federn', { forms: [{ form: 'Vögel', tags: ['nominative', 'plural'] }] }),
@@ -40,12 +41,13 @@ slice('en-tables', [
     { word: 'bank', pos: 'noun', translations: [t('de', 'Bank', 'financial institution'), t('de', 'Ufer', 'edge of river'), t('de', 'Reihe', 'row')] },
     { word: 'heart', pos: 'noun', translations: [t('de', 'Herz', 'organ'), t('de', 'Häärz', 'organ', 'Alemannic-German')] },
     { word: 'big', pos: 'adj', translations: [t('de', 'groß', 'of great size')] }, { word: 'bird', pos: 'noun', translations: [t('de', 'Vogel', 'animal')] },
+    { word: 'what', pos: 'noun', translations: [t('de', 'was', 'thing')] }, { word: 'river', pos: 'noun', translations: [t('de', 'Strom', 'large')] },
     { word: 'silver', pos: 'noun', translations: [t('de', 'Silber', 'metal')] }, { word: 'owl', pos: 'noun', translations: [t('de', 'Eule', 'bird')] },
 ])
 slice('en-de', [{ word: 'Eule', pos: 'noun', lang_code: 'de', senses: [{ glosses: ['owl'] }] }]); slice('en-ar', []); slice('en-fr', []); slice('de-en', []); slice('de-fr', [])
-slice('de-ar', [{ word: 'قلب', pos: 'noun', lang_code: 'ar', forms: [{ form: 'قَلْب' }], senses: [{ glosses: ['Umkehrung'] }, { glosses: ['Herz'] }] }])
+slice('de-ar', [{ word: 'قلب', pos: 'noun', lang_code: 'ar', forms: [{ form: 'قَلْب' }], senses: [{ glosses: ['Umkehrung'] }, { glosses: ['Herz'] }] }, { word: 'نهر', pos: 'noun', lang_code: 'ar', forms: [{ form: 'نَهْر' }], senses: [{ glosses: ['Fluss, der in das Meer fließt'] }] }])
 slice('de-tables', [{ word: 'Auge', pos: 'noun', translations: [t('ar', 'عين', 'Sehorgan')] }])
-fs.writeFileSync(at('source/freedict/ara-eng/ara-eng.tei'), '<TEI><entry><form><orth>بومة</orth></form><sense><cit type="trans"><quote>Owl</quote></cit></sense></entry></TEI>')
+fs.writeFileSync(at('source/freedict/ara-eng/ara-eng.tei'), '<TEI><entry><form><orth>بومة</orth></form><sense><cit type="trans"><quote>Owl</quote></cit></sense></entry><entry><form><orth>جبن</orth></form><sense><cit type="trans"><quote>Owl</quote></cit></sense></entry></TEI>')
 
 const { bytes } = await buildPair(folder, 'ar-de', { deflate }), dict = await open(async (from, n) => bytes.slice(from, from + n)), lang = languageFor('ar-de')
 const first = async text => { const x = (await find(dict, lang, text)).list[0]; return x && [x.entry.w, x.entry.s.map(s => s.t).join(' | ')] }
@@ -73,6 +75,20 @@ test('the forms of a word are found as in the Arabic dictionary', async () => {
 test('a word out of the middle of a description is no meaning, and FreeDict helps where there is none', async () => {
     assert.deepEqual(await first('سوار'), ['سِوَار', '']) // not Silber
     assert.deepEqual(await first('بومة'), ['بُومَة', 'Eule'])
+    assert.equal((await find(dict, lang, 'بومة')).list[0].entry.v, 3) // so the card names FreeDict
+    assert.deepEqual(await first('جبن'), ['جُبْن', '']) // FreeDict means another word of the same letters
+})
+test('a small word is the meaning of a small word only', async () => {
+    assert.match((await first('لماذا'))[1], /^warum/)
+    assert.doesNotMatch((await first('أي'))[1], /was/)
+})
+test('a page of the other edition gives short translations and no descriptions', async () => {
+    assert.match((await first('نهر'))[1], /^Fluss(?: |$)/)
+    const of = (t, into, kind) => briefly([{ t }], into, kind).map(m => m.t).join(' | ')
+    assert.equal(of("ordonner, donner ordre, commander quelque chose à quelqu'un, avec accusatif", 'fr', 'v'), "ordonner, donner ordre, commander")
+    assert.equal(of('fragen, eine Frage an jemanden richten, der etwas weiß', 'de', 'v'), 'fragen')
+    assert.equal(of('Wort, mit dem etwas benannt wird, eines Dinges, Ortes', 'de', 'n'), 'Wort')
+    assert.equal(of('collectif sans pluriel, arbres', 'fr', 'n'), 'arbres')
 })
 test('the parts of an English meaning', () => {
     const of = (t, kind) => partsOf(t, kind).parts.map(p => p.adj ? `${p.put} ${p.adj}` : p.t)
@@ -83,7 +99,9 @@ test('the parts of an English meaning', () => {
 })
 test('the little words are written by hand in both languages', async () => {
     assert.equal((await first('في'))[1].split(' | ')[0], 'in, an, bei')
-    assert.equal(little('fr', { w: 'فِي', p: 'preposition', s: [] }), undefined) // the French page is better
+    assert.equal(little('fr', { w: 'فِي', p: 'preposition', s: [] })[0].t, 'dans, en, à')
+    const amr = t => little('de', { w: 'أَمَرَ', p: 'verb', s: [{ t }] })?.[0].t; assert.match(amr('to order'), /befehlen/)
+    assert.equal(amr('something else'), undefined) // the sign says which entry of the same letters it is
     assert.equal(little('de', { w: 'فِي', p: 'noun', s: [] }), undefined)
 })
 test('the file says what it is made from, and under which licence', () => {

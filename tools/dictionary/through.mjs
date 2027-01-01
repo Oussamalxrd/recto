@@ -4,11 +4,12 @@
 // An English word alone is no bridge: "bank" is Ufer and Bank, "matter" is Sache and Materie. So it is never the word that is looked up but
 // one meaning of it, a row in the tables of translations of the English Wiktionary. Which row it is is decided by what speaks for it:
 //   - the Arabic word itself stands in that row, too
-//   - the English meanings beside it ("matter, affair, concern") lead to the same German word; less so those of FreeDict
+//   - the English meanings beside it ("matter, affair, concern") lead to the same German word
 //   - the German word, looked up in English, means those as well
 //   - the words in brackets ("spring (of water)") are in the name of the row
 //   - the German or French Wiktionary has the Arabic word under that German word
-// A row nothing speaks for is taken only if it is the first one, and never beside one with a better reason.
+// A row nothing speaks for is taken only if it is the first one, and never beside one with a better reason. A pronoun, an article or
+// another small word is never what a noun, a verb or an adjective means. FreeDict is asked only for a word nothing else has anything for.
 //
 //   FreeDict Arabic-English (arabeyes.org): GNU General Public License, version 2 or later
 import fs from 'node:fs'; import path from 'node:path'
@@ -90,6 +91,10 @@ export function partsOf(gloss, kind) {
 
 /* --------------------------------------------------- the bridge --------------------------------------------------- */
 
+const SMALL = /pron|artik|article|determin|déterminant|konjunktion|conjonct|präposition|préposition|partikel|particule|kontraktion/i
+// those that have a noun, too: "das Ich", "le moi"
+const VERY_SMALL = { de: 'ich du er sie es wir ihr mich dich ihn uns euch mir dir ihm ihnen sich was wer wen wem wessen der die das den dem des ein eine einer eines einem einen dieser diese dieses jener jene jenes welcher welche welches mein dein unser und oder aber dass zu in an auf von mit bei aus nach für um'.split(' '),
+    fr: 'je tu il elle on nous vous ils elles me te se le la les lui leur leurs moi toi soi qui que quoi dont où quel quelle un une des du de au aux à en dans par pour sur avec et ou mais si ce cet cette ces celui celle ceux mon ma ta sa mes tes ses notre votre'.split(' ') }
 const same = (a, b) => a.key === b.key && a.signs.every((s, i) => { const t = b.signs[i]; return i === a.signs.length - 1 || s === '.' || t === '.' || t === undefined || s === t || s === 'S' && /[AUI]/.test(t) || t === 'S' && /[AUI]/.test(s) })
 
 /** back: German word -> [{ kind, s }], its pages in the English Wiktionary; direct: Arabic word -> the German words it stands under in the German one. */
@@ -100,6 +105,10 @@ export async function bridge({ folder, into, near, RAW, back }) {
     // the English words in the form they stand in the tables
     const en = everything(fs.readFileSync(path.join(folder, 'en.dictionary'))), bases = new Map
     for (const [key, value] of en.forms) { const l = unlink(key, value), what = en.meta.relations[l.relation] ?? '', how = /^plural/.test(what) ? 'plural' : /comparative/.test(what) ? 'more' : /(?:-ing|present participle|gerund)/.test(what) ? 'ing' : null; if (how) { const all = bases.get(key) ?? []; all.push({ base: l.capitalBase ? upper(l.base) : l.base, how }); bases.set(key, all) } }
+    // the small words of the other language: what has an entry as a noun, verb or adjective there, or as an adverb, is none
+    const some = new Map; for (const [, t] of own.words) { const e = JSON.parse(t), k = e.w.toLowerCase(), l = some.get(k); if (l) l.add(e.k ?? e.p); else some.set(k, new Set([e.k ?? e.p])) }
+    const isSmall = w => { const l = some.get(w); return !!l && ![...l].some(p => /^[vna]$|[Aa]dverb|^(?:Substantiv|Nom)/.test(p)) && [...l].some(p => SMALL.test(p)) }
+    const small = new Set([...some.keys()].filter(isSmall).concat(VERY_SMALL[into]))
     const bend = Object.fromEntries([...weight].filter(([, x]) => x.e.f).map(([k, x]) => [k, Object.fromEntries(x.e.f)]))
     const means = new Map, turned = new Map // German word -> what it is in English; English word -> the German ones that are it before anything else
     for (const [w, list] of back) for (const e of list) {
@@ -108,7 +117,8 @@ export async function bridge({ folder, into, near, RAW, back }) {
         e.s.forEach((m, i) => { const { parts } = partsOf(m.t, e.kind); parts.forEach((p, j) => { if (ANYBODY.test(p.t)) return; all.add(p.t); if (!i && j < 2 && !/\(/.test(m.t) /* "resembling (an intermezzo)" */ && !/\s/.test(w) && !SELDOM.test((m.l ?? []).join())) { const l = turned.get(p.t), o = { w, k, kind: e.kind, j }; if (l) l.push(o); else turned.set(p.t, [o]) } }) })
     }
     // "go ahead" has "allez-y" as well, which is no verb in a dictionary, and a German noun has a capital letter
-    const fit = (w, kind) => into === 'fr' ? kind !== 'v' || /^(?:se |s'|ne )?[\p{L}-]+(?:er|ir|re)(?: |$)/u.test(w) : kind === 'n' ? /(?:^|[ -])\p{Lu}/u.test(w) : kind === 'v' ? /n(?: |$)/.test(w) && !/^\p{Lu}\S*$/u.test(w) : kind === 'a' ? !/^\p{Lu}/u.test(w) : true
+    const fit = (w, kind) => !('nvam'.includes(kind) || kind === 'adv') || !small.has(w.toLowerCase()) ? fits(w, kind) : false
+    const fits = (w, kind) => into === 'fr' ? kind !== 'v' || /^(?:se |s'|ne )?[\p{L}-]+(?:er|ir|re)(?: |$)/u.test(w) : kind === 'n' ? /(?:^|[ -])\p{Lu}/u.test(w) : kind === 'v' ? /n(?: |$)/.test(w) && !/^\p{Lu}\S*$/u.test(w) : kind === 'a' ? !/^\p{Lu}/u.test(w) : true
     /** The rows of an English word that can be meant. */
     const rowsOf = (t, kind) => {
         const pages = english.get(t) ?? english.get(t.toLowerCase()) ?? [], fits = pages.map(p => ({ p, n: near(p.kind, kind) })).filter(o => o.n >= 3 || o.p.kind === 'x' || / /.test(t) && o.n >= 2).sort((a, b) => b.n - a.n)
@@ -136,13 +146,11 @@ export async function bridge({ folder, into, near, RAW, back }) {
         }
         const find = p => { if (p.adj && !/\b(?:about|to)\b/.test(p.adj) && !rowsOf(p.t, 'v').length) { const l = look(p.adj, 'a').map(r => ({ ...r, put: p.put })); if (l.length || !HANGS.test(p.adj)) return l; p.adj = p.adj.replace(HANGS, ''); return look(p.adj, 'a').map(r => ({ ...r, put: p.put })) } delete p.adj; return look(p.t, kind) }
         for (const g of list) for (const p of g.parts) { p.rows = find(p); p.gives = new Set(p.rows.flatMap(r => r.own.map(o => o.k))) }
-        const aside = new Map; for (const t of extra) for (const r of rowsOf(t, kind)) for (const o of r.own) (aside.get(o.k) ?? aside.set(o.k, new Set).get(o.k)).add(t)
         /** What speaks for a German word in this meaning. */
         const hit = (o, p, g) => {
             let n = direct.has(o.k) ? 4 : 0
             n += 3 * Math.min(2, g.parts.filter(x => x !== p && x.t !== p.t && x.gives.has(o.k)).length)
             n += 1 * Math.min(2, list.filter(x => x !== g && x.parts.some(y => y.t !== p.t && y.gives.has(o.k))).length)
-            n += .5 * Math.min(2, [...aside.get(o.k) ?? []].filter(t => t !== p.t).length)
             if (!weight.has(o.k)) n -= .5
             if (o.fem && !e.fe && kind === 'n' && /^(?:fe)?male |person|man\b/.test(g.m.t)) n -= .5
             const there = means.get(o.k); if (there) n += (there.has(p.adj ?? p.t) ? 1 : 0) + 1.5 * Math.min(2, g.parts.filter(x => x !== p && there.has(x.adj ?? x.t)).length)
@@ -164,7 +172,7 @@ export async function bridge({ folder, into, near, RAW, back }) {
                 if (best.length) found.push({ i, p, ...best[0] })
             }
             if (!found.length) return
-            const top = Math.max(...found.map(f => f.n)), good = found.filter(f => f.n >= Math.max(every ? 1.5 : 2.5, top * .4)); if (!good.length) return
+            const top = Math.max(...found.map(f => f.n)), good = found.filter(f => f.n >= (f.n === top ? every ? 1.5 : 2.5 : Math.max(2.5, top * .4))); if (!good.length) return
             const text = [], keys = new Set, plain = []
             const add = (f, o) => { const t = f.r.put ? PUT[into][f.r.put].replace('X', o.w) : o.w, k = t.toLowerCase(); if (!keys.has(k) && !taken.has(k) && text.length < MOST.words) { keys.add(k); text.push(t); plain.push(o.k) } }
             // the surest word of each first, in the order of the English ones
@@ -177,8 +185,11 @@ export async function bridge({ folder, into, near, RAW, back }) {
             const name = kind === 'm' && nameOf(g.m.t, into); if (name) { if (!taken.has(name)) { taken.add(name); out.push({ t: name, n: 9, k: [name.toLowerCase()], no }) } continue }
             const n = out.length; meaning(g, !n); if (out.length > n) out.at(-1).no = no
         }
-        if (!out.length && alone && extra.length) { // FreeDict alone: only what two of its English words agree on, or the only one there is
-            const g = { m: { t: '' }, about: '', all: new Set, parts: extra.slice(0, 12).map(t => { const rows = rowsOf(t, kind); return { t, rows, gives: new Set(rows.flatMap(r => r.own.map(o => o.k))) } }) }
+        // FreeDict writes no vowel signs, so much there is another word of the same letters: "coward" for the cheese dealer. Only what has
+        // a word in common with the English meaning is taken: "toxicity" for "the quality of toxicity"
+        const told = list.flatMap(g => [...g.all]), akin = !out.length && alone ? extra.filter(t => words(t).some(w => told.some(x => x === w || w.length > 3 && x.length > 3 && x.slice(0, Math.max(4, Math.min(x.length, w.length) - 2)) === w.slice(0, Math.max(4, Math.min(x.length, w.length) - 2))))) : []
+        if (akin.length) { // only what two of its words agree on, or the only one there is
+            const g = { m: { t: '' }, about: '', all: new Set, parts: akin.slice(0, 12).map(t => { const rows = rowsOf(t, kind); return { t, rows, gives: new Set(rows.flatMap(r => r.own.map(o => o.k))) } }) }
             g.parts = g.parts.filter(p => p.rows.length); list.push(g)
             if (g.parts.length === 1 && g.parts[0].rows.length === 1 || g.parts.some(p => [...p.gives].some(k => g.parts.some(x => x !== p && x.gives.has(k))))) { meaning(g, false); if (out.length) out.free = true }
         }

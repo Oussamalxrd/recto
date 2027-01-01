@@ -118,6 +118,15 @@ const money = await make([
     kalima('مَا', 'pron', ['what?'], [], { meant: ['what', 'what', 'what', 'what', 'what', 'what'] }), kalima('مَال', 'pron', [{ glosses: ['obsolete spelling of مَا (mā)'], tags: ['alt-of', 'obsolete'], alt_of: [{ word: 'مَا (mā' }] }]),
     kalima('أَمْوَال', 'noun', [{ glosses: ['plural of مَال (māl)'], tags: ['form-of', 'plural'], form_of: [{ word: 'مَال (māl' }] }]), kalima('كَمَال', 'noun', ['perfection'], [], { meant: ['perfection'] }), kalima('مَالِك', 'noun', ['owner'], [], { meant: ['owner'] }), kalima('قَدْ', 'particle', ['already'], [], { meant: ['already'] }),
 ].flat(), ar)
+test('Arabic: very common words come before rare readings of the same letters, where the sentence lets them', async () => {
+    const few = await make([
+        kalima('فَهِمَ', 'verb', ['to understand'], [['فَهِمَ', 'past', ...he]], { meant: ['understand'], tags: ['form-i'] }), kalima('هُمْ', 'pron', ['they'], [], { meant: ['they', 'they', 'they', 'they'] }),
+        kalima('حَدَثَ', 'verb', ['to happen'], [['حَدَثَ', 'past', ...he]], { meant: ['happen'], tags: ['form-i'] }), kalima('حَدَث', 'noun', ['event'], [], { meant: ['event', 'event'] }),
+        kalima('أَحَد', 'noun', ['a person'], [], { meant: ['one'] }), kalima('أَحَد', 'noun', ['Sunday'], [], { meant: ['Sunday', 'Sunday', 'Sunday'] }), kalima('نَاس', 'noun', ['people'], [], { meant: ['people'] }),
+    ].flat(), ar)
+    const card = async s => { const { entry } = (await find(few, kitab, ...parted(s))).list[0]; return entry.w + ' ' + entry.s[0].t }
+    await all(card, [['لو [فهم] الناس', 'فَهِمَ to understand'], ['[فهم] في البيت', 'هُمْ they'], ['ماذا [حدث] هنا', 'حَدَثَ to happen'], ['هذا [الحدث] كبير', 'حَدَث event'], ['لم أر [أحد]', 'أَحَد a person']])
+})
 test('Arabic: مال is money, unless the sentence says that somebody bent', async () => {
     const first = async sentence => { const [x] = (await find(money, kitab, ...parted(sentence))).list; return x.entry.w + (x.parts ?? []).filter(p => p[0][0] === 'ـ').map(p => p[0]).join('') }
     await all(first, [['وإنما [مال] العاقل عقله', 'مَال'], ['أنفق [ماله] على قوم', 'مَالـه'], ['بنفسه [وماله]، فلم', 'مَالـه'], ['سرقت [ماله]', 'مَالـه'], ['الملك [بمال] كثير', 'مَال'], ['وصرفوا [أموالهم] في', 'مَالـهم'], ['خير [مالك] ما نفعك', 'مَالـك'],

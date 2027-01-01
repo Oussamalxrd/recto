@@ -84,7 +84,7 @@ export const entryCard = (lang, dict, word, all, { what, less, onclick } = {}) =
         h('div', spoken(lang), heading(lang, entry, what ?? relation(lang, word, all[0])),
             meanings.map((m, i) => h('p.meaning', aside(lang), meanings.length > 1 ? h('span.no', i + 1) : null, h('span', entry.e ? { lang: entry.e } : {}, labels(m.l), m.t))),
             same.length ? h('p.meaning', h('span', same.join(', '))) : null, entry.s.length ? null : silent(lang)),
-        less ? null : h('small.source', { lang: 'en' }, (entry.v === 1 ? dict.meta.other?.en : dict.meta.other?.[entry.e])?.source ?? dict.meta.source, lang.explained ? ` · ${titleOf(lang.id ?? lang.code)}` : entry.e ? ` · explained in ${nameOf(entry.e)}` : null), iconEl('right', 'go'))
+        less ? null : h('small.source', { lang: 'en' }, (entry.v === 1 ? dict.meta.other?.en : entry.v === 3 ? dict.meta.other?.free : dict.meta.other?.[entry.e])?.source ?? dict.meta.source, lang.explained ? ` · ${titleOf(lang.id ?? lang.code)}` : entry.e ? ` · explained in ${nameOf(entry.e)}` : null), iconEl('right', 'go'))
 }
 const line = (...kids) => h('p.says', ...kids)
 
@@ -114,8 +114,9 @@ export const furtherWays = (text, manage) => h('div.ways', outside(webSearch(tex
 /** The page a meaning is from. In a table of translations it is that of the other word: "Ufer" from "rivage". */
 const pageOf = (lang, { meta }, { w, b }) => outside(meta.site + 'wiki/' + encodeURIComponent((b ?? lang.page?.(w) ?? w).replaceAll(' ', '_')) + (!b && /\/\/en\./.test(meta.site) ? '#' + nameOf(lang.code) : ''), {}, meta.source)
 
-/** Where the meanings of a dictionary in another language are from. Arabic in German: its page there, the English one if they came through English, or both. */
-const sourcesOf = (lang, dict, entry) => [entry.v !== 1 && pageOf(lang, dict, entry), entry.v && pageOf(lang, { meta: dict.meta.other.en }, { w: entry.w })].filter(Boolean).map(a => [a, ', '])
+/** Where the meanings of a dictionary in another language are from. Arabic in German: its page there, the English one if they came through English, or both;
+ *  3 is a word only FreeDict has an English meaning for, which the English tables then translate. */
+const sourcesOf = (lang, dict, entry) => [entry.v === 3 && dict.meta.other.free && outside(dict.meta.other.free.site, {}, dict.meta.other.free.source), entry.v !== 1 && entry.v !== 3 && pageOf(lang, dict, entry), entry.v && pageOf(lang, { meta: dict.meta.other.en }, { w: entry.w })].filter(Boolean).map(a => [a, ', '])
 
 /** Everything the dictionary has about one entry. */
 const wholeEntry = (lang, dict, entry, what) => {
