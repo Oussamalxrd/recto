@@ -758,7 +758,12 @@ button.set-row:active { background: var(--fill); border-radius: 21px; }
 
 /* a dictionary to download: its bar lies along the foot of the row */
 .set-row.dictionary { flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; min-height: 62px; }
-.dictionary > span { flex: 1 1 9em; }
+.dictionary > span { flex: 1 1 7.5em; }
+.dictionaries > .card + .card { margin-top: 14px; }
+.dictionaries .card h4 { padding: 8px 16px 2px; position: relative; }
+.dictionaries .card h4::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: .75px; background: var(--line); }
+.dictionaries > .quiet { margin-top: 12px; padding: 0 14px; }
+.beta { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 8px; background: var(--fill2); font-size: 11.5px; font-weight: 600; line-height: 1.45; font-style: normal; vertical-align: 1.5px; }
 .dictionary .does { display: flex; gap: 8px; flex: none; }
 .dictionary button { min-height: 38px; padding: 0 15px; border-radius: 19px; font-size: 14.5px; font-weight: 600; background: var(--fill); }
 .dictionary button::before { content: ""; position: absolute; inset: -5px 0; }
@@ -1161,6 +1166,12 @@ mark { background: #ffe066; color: #000; border-radius: 3px; padding: 0 1px; }
 .lookup .bar .round { background: var(--fill); }
 .lookup .pad { padding: 4px 16px 8px; font-size: calc(16px * var(--z)); line-height: 1.42; overflow-wrap: break-word; }
 .lookup .answer { display: grid; gap: 10px; }
+.which { display: flex; justify-content: center; margin-bottom: 10px; }
+.which[hidden] { display: none; }
+.which .segmented { padding: 2px; }
+.which .segmented button { height: 32px; min-width: 62px; font-size: 13.5px; }
+.which .segmented button::before { content: ""; position: absolute; inset: -7px 0; }
+.which .pill { top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n)); }
 .lookup .answer > div { min-width: 0; }
 .entry-card { position: relative; display: block; width: 100%; padding: 14px 36px 12px 16px; border-radius: 24px; background: var(--fill); text-align: left; line-height: inherit; }
 .entry-card [dir=rtl] { text-align: right; }
@@ -1173,6 +1184,10 @@ mark { background: #ffe066; color: #000; border-radius: 3px; padding: 0 1px; }
 .lookup .kind span::before { content: " · "; }
 .lookup .meaning { display: flex; gap: 8px; margin-top: 7px; }
 .lookup .meaning span { min-width: 0; }
+.lookup .none { color: var(--quiet); }
+.lookup :is(.entry-card, .entry) [dir=rtl] .meaning:not(.none), .lookup [dir=rtl] .entry li p { font-size: 1.12em; line-height: 1.6; } /* as the title: Arabic looks smaller */
+.lookup [dir=rtl] .kind { font-size: calc(15px * var(--z)); }
+.lookup [dir=rtl] .none { font-size: inherit; line-height: inherit; text-align: left; }
 .lookup .no { flex: none; font-variant-numeric: tabular-nums; }
 .lookup .source { display: block; margin-top: 9px; font-size: calc(12.5px * var(--z)); }
 .lookup .source a { color: inherit; display: inline-block; padding: 6px 0; text-decoration: underline; text-underline-offset: 2px; }
@@ -1181,13 +1196,13 @@ mark { background: #ffe066; color: #000; border-radius: 3px; padding: 0 1px; }
 .ways { margin-top: 12px; border-radius: 24px; background: var(--fill); }
 .way { text-decoration: none; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 10px 16px; font-size: calc(16px * var(--z)); line-height: 1.3; text-align: left; color: inherit; }
 .way + .way { border-top: .75px solid var(--line); }
-.way > span { flex: 1; min-width: 0; }
+.way > span { flex: 1; min-width: 6.5em; }
 .lookup .dictionary { font-size: calc(16px * var(--z)); line-height: 1.3; }
 .lookup .dictionary small { font-size: calc(13.5px * var(--z)); color: var(--quiet); }
 .lookup .dictionary button { font-size: calc(14.5px * min(var(--z), 1.25)); }
 .lookup .dictionary button:not(.main) { background: none; box-shadow: inset 0 0 0 1px var(--fill2); }
 .answer .ways { margin-top: 0; }
-.way em { font-style: normal; color: var(--quiet); }
+.way em { font-style: normal; color: var(--quiet); text-align: end; }
 .way .i { flex: none; font-size: 16px; color: var(--quiet); }
 .entry { padding: 0 6px; }
 .entry + .entry { margin-top: 20px; padding-top: 16px; border-top: .75px solid var(--line); }
@@ -1202,7 +1217,8 @@ mark { background: #ffe066; color: #000; border-radius: 3px; padding: 0 1px; }
 .lookup .joined { font-style: normal; white-space: nowrap; }
 .lemma bdi[lang=ar] { font-size: 1.15em; font-weight: 600; }
 .entry .example.both { font-style: normal; }
-.entry .example.both bdi { display: block; text-align: right; color: var(--ink); }
+.entry .example.both bdi { display: block; color: var(--ink); }
+.entry .example.both bdi[dir=rtl] { text-align: right; }
 .entry .example small { display: block; font-style: normal; font-size: calc(12.5px * var(--z)); }
 .entry section { margin-top: 16px; }
 .entry h4 { padding: 0; font-size: calc(14px * var(--z)); font-weight: 600; color: var(--quiet); margin-bottom: 3px; }

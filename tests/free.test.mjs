@@ -43,7 +43,9 @@ test('every free book', () => {
 
 test('the languages always stand in one order, for the books and for the dictionaries', () => {
     assert.deepEqual(Object.keys(LANGUAGES), ['en', 'ar', 'fr', 'de', 'es'])
-    assert.deepEqual(Object.keys(list), Object.keys(LANGUAGES))
+    const own = Object.keys(list).filter(id => !id.includes('-')), pairs = Object.keys(list).filter(id => id.includes('-')), all = Object.keys(LANGUAGES)
+    assert.deepEqual(own, all)
+    assert.deepEqual(pairs, all.flatMap(a => all.map(b => `${a}-${b}`)).filter(id => pairs.includes(id)))
 })
 
 test('100 books of each source, and more', () => {

@@ -32,7 +32,7 @@ export const dictionaries = (from = folder) => {
             return true
         }
         if (!url.pathname.startsWith('/recto-dictionaries/')) return false
-        const [, code, version] = /^\/recto-dictionaries\/([a-z]+)-(\d+)\.dictionary$/.exec(url.pathname) ?? []
+        const [, code, version] = /^\/recto-dictionaries\/([a-z]+(?:-[a-z]+)?)-(\d+)\.dictionary$/.exec(url.pathname) ?? []
         const file = code && [`${code}-${version}`, code].map(n => path.join(from, n + '.dictionary')).find(f => fs.existsSync(f))
         state.asked++
         if (!file || state.way === 'missing') { a.writeHead(404); a.end(); return true }

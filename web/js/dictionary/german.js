@@ -179,7 +179,7 @@ export async function partsOf(dict, lang, word) {
     const read = async k => (await dict.word(k)).map(x => JSON.parse(x))
     const isNoun = e => !e.n && !e.k && e.p !== 'Abkürzung' && /^\p{Lu}\p{Ll}+$/u.test(e.w)
     const kept = (map, k, make) => { if (!map.has(k)) map.set(k, make()); return map.get(k) }
-    const heavy = all => Math.max(0, ...all.map(e => JSON.stringify(e).length)) // how much there is to say about it
+    const heavy = all => Math.max(0, ...all.map(e => e.h ?? JSON.stringify(e).length)) // how much there is to say about it, in its own dictionary
     const part = all => all.length ? { entry: all[0], all, weight: heavy(all) } : null
     let named = false
     const noun = k => kept(nouns, k, async () => {

@@ -1,5 +1,6 @@
 // Recto. Copyright (C) 2026 Oussamalxrd. SPDX-License-Identifier: AGPL-3.0-only
 // Writes the dictionary file. What it looks like, and reading it, is in web/js/dictionary/file.js, which the app uses too.
+import zlib from 'node:zlib'
 import { MAGIC, open } from '../../web/js/dictionary/file.js'
 export { open }
 const BLOCK = 1 << 17
@@ -32,4 +33,12 @@ export async function write({ meta, words, forms, deflate, block = BLOCK }) {
     let at = 0; for (const p of all) { out.set(p, at); at += p.length }
     const sum = parts => parts.reduce((n, p) => n + p.length, 0)
     return { bytes: out, sizes: { head: head.length, words: sum(w.parts), forms: sum(f.parts), plain: w.plain + f.plain } }
+}
+
+/** Every line of a finished dictionary, in its order: { meta, words: [[key, value]], forms: [[key, value]] }. */
+export function everything(bytes) {
+    const size = new DataView(bytes.buffer, bytes.byteOffset).getUint32(8, true), { meta, words, forms } = JSON.parse(zlib.inflateRawSync(bytes.subarray(12, 12 + size)))
+    let at = 12 + size
+    const part = ({ length }) => length.flatMap(n => zlib.inflateRawSync(bytes.subarray(at, at += n)).toString().split('\n').slice(0, -1).map(l => { const i = l.indexOf('\t'); return [l.slice(0, i), l.slice(i + 1)] }))
+    return { meta, words: part(words), forms: part(forms) }
 }

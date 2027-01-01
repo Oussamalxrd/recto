@@ -6,6 +6,7 @@ import * as english from './english.js'
 import * as french from './french.js'
 import * as spanish from './spanish.js'
 import * as arabic from './arabic.js'
+import { kindIn, genderIn, formIn, joinedIn } from './terms.js'
 
 const strip = s => s.replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, '').normalize('NFC')
 const capital = s => s[0] !== s[0]?.toLowerCase()
@@ -107,12 +108,35 @@ const ar = {
 
 export const languages = { de, en, fr, es, ar }
 
+/* ------------------------------ explained in another language ------------------------------ */
+
+/** What a word may be explained in, beside its own language: a dictionary of its own for each, called "de-en". Arabic in English is "ar". */
+export const INTO = ['en', 'ar', 'fr', 'de']
+const WORDS = { en: { of: 'of', formOf: 'form of', root: 'root' }, fr: { of: 'de', formOf: 'forme de', root: 'racine' }, de: { of: 'von', formOf: 'Form von', root: 'Wurzel' }, ar: { of: 'من', formOf: 'صيغة من', root: 'الجذر' } }
+const made = new Map()
+/** "de-en": German, found as ever, with the grammar in the words of the other language. */
+const pair = id => {
+    const [code, into, more] = id.split('-'), lang = languages[code]
+    if (!lang || more !== undefined || !INTO.includes(into) || into === code || into === lang.explained) return undefined
+    const brief = said => formIn(into, lang.brief(said))
+    return { ...lang, id, into, explained: into, words: WORDS[into], ofWord: undefined, onlyGrammar: () => false, brief,
+        kind: p => kindIn(into, p), gender: g => genderIn(into, g), form: said => formIn(into, said), joined: means => joinedIn(into, means) }
+}
+/** The language of a dictionary, by what that is called: "de", or "de-en". Undefined for one this Recto doesn't know. */
+export const languageFor = id => {
+    if (!id || Object.hasOwn(languages, id)) return languages[id]
+    if (!made.has(id)) made.set(id, pair(id))
+    return made.get(id)
+}
+/** The book language a dictionary is for, and what it explains that in. */
+export const partsOfId = id => { const [code, into] = id.split('-'); return { code, into: into ?? languages[code]?.explained ?? code } }
+
 /** What a language is called in Recto, which speaks English. Undefined for what is none. */
 export const nameOf = code => {
     try { return new Intl.DisplayNames('en', { type: 'language', fallback: 'none' }).of(code) } catch { return undefined }
 }
 /** The same where a dictionary is chosen: "Arabic (explained in English)". */
-export const titleOf = code => languages[code]?.explained ? `${nameOf(code)} (explained in ${nameOf(languages[code].explained)})` : nameOf(code)
+export const titleOf = id => { const { code, into } = partsOfId(id); return into === code ? nameOf(code) : `${nameOf(code)} (explained in ${nameOf(into)})` }
 /** The code a dictionary goes by, for what a book calls its language: "de-AT", "deu", "ger". Null if it says nothing usable. */
 export const codeOf = lang => {
     try {

@@ -57,7 +57,7 @@ test('nothing is asked before the reader taps, and the list names a real file', 
     assert.equal(place.state.asked, 0)
     assert.deepEqual(shelf.of('de'), { size: one.length, here: undefined, newer: false, part: undefined, wrong: undefined, offered: true })
     for (const [code, { version, size, sha256 }] of Object.entries(list)) {
-        assert.match(fileOf(code, version), /^[a-z]+-\d+\.dictionary$/)
+        assert.match(fileOf(code, version), /^[a-z]{2}(-[a-z]{2})?-\d+\.dictionary$/)
         assert.ok(size < 1e8 && /^[0-9a-f]{64}$/.test(sha256), code)
     }
 })

@@ -5,12 +5,13 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { DEMOS, STORIES, storyOf } from '../web/js/demos.js'
 import { languages } from '../web/js/dictionary/languages.js'
+import { list } from '../web/js/dictionary/list.js'
 import { NEWS } from '../web/js/news.js'
 import { passageMenu } from '../web/js/passagemenu.js'
 import { icon } from '../web/js/icons.js'
 import { tally } from '../tools/stats.mjs'
 
-const all = Object.entries(DEMOS).flatMap(([id, make]) => Object.keys(STORIES).flatMap(language => [true, false].map(ownBar => [`${id}, ${language}, own bar ${ownBar}`, make({ language, ownBar })])))
+const all = Object.entries(DEMOS).flatMap(([id, make]) => Object.keys(STORIES).flatMap(language => [true, false].map(ownBar => [`${id}, ${language}, own bar ${ownBar}`, make({ language, ownBar, phone: 'fr-FR' })])))
 
 test('every step says one short line and does something', () => {
     for (const [name, { title, scene, steps }] of all) {
@@ -40,6 +41,13 @@ test('the story is in the language of the book opened last', () => {
     for (const lang of [undefined, 'en', 'ar-EG']) assert.equal(storyOf({ title: 'مدينة الملح', lang }, 'de'), 'ar') // many files name none or a wrong one
     assert.equal(storyOf({ title: 'بوف کور', lang: 'fa' }, 'de'), 'en')
     assert.deepEqual(['de-CH', 'ar', 'pt-BR'].map(phone => storyOf(undefined, phone)), ['de', 'ar', 'en']) // no book yet
+})
+
+test('a story has the word in every other language there is a dictionary for', () => {
+    for (const [code, { explained }] of Object.entries(STORIES)) assert.deepEqual(Object.keys(explained ?? {}).sort(), Object.keys(list).filter(id => id.startsWith(code + '-')).sort(), code)
+    const last = o => DEMOS.explain({ ownBar: true, ...o }).steps.at(-1).say
+    assert.deepEqual([last({ language: 'de', phone: 'ar-MA' }), last({ language: 'de', phone: 'de-DE' }), last({ language: 'es', phone: 'es' }), last({ language: 'ar', phone: 'de' })],
+        ['Tap AR to read it in Arabic.', 'Tap EN to read it in English.', 'Tap EN to read it in English.', 'Tap FR to read it in French.'])
 })
 
 test('a row of What’s New shows only a demonstration that exists', () => {

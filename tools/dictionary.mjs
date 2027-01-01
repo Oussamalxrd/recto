@@ -3,6 +3,7 @@
 //
 //   node tools/dictionary.mjs de                 builds %LOCALAPPDATA%/recto-dictionaries/de.dictionary
 //   node tools/dictionary.mjs de verwirrt ging   looks words up in it, as the app does
+//   node tools/dictionary.mjs de-en              the same, explained in another language: dictionary/pairs.mjs, out of de.dictionary
 // Languages: de, en, fr, es, ar. Each is made out of the Wiktionary that is written in it, but Arabic, which the English one explains,
 // and the Spanish words the Spanish one has no page of, or one that doesn't say what they mean.
 //
@@ -17,7 +18,7 @@ import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:z
 import crypto from 'node:crypto'; import { pathToFileURL } from 'node:url'; import { promisify } from 'node:util'
 import { write, open } from './dictionary/file.mjs'; import { reader } from './dictionary/source.mjs'
 import { link } from './dictionary/link.mjs'; import { languages } from './dictionary/languages.mjs'
-import { find } from '../web/js/dictionary/find.js'
+import { find } from '../web/js/dictionary/find.js'; import { languageFor, partsOfId } from '../web/js/dictionary/languages.js'; import { buildPair } from './dictionary/pairs.mjs'
 
 export const folder = path.join(process.env.LOCALAPPDATA ?? path.join(process.env.HOME ?? '.', '.cache'), 'recto-dictionaries')
 
@@ -158,19 +159,19 @@ export async function fromDisk(file) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-    const [code, ...words] = process.argv.slice(2), lang = languages[code]
-    if (!lang) { console.error('Which language? ' + Object.keys(languages).join(', ')); process.exit(1) }
+    const [code, ...words] = process.argv.slice(2), pair = !languages[code] && languageFor(code), lang = languages[code] ?? pair
+    if (!lang) { console.error(`Which language? ${Object.keys(languages).join(', ')}, or one explained in another, as de-en`); process.exit(1) }
     const file = path.join(folder, code + '.dictionary')
     if (words.length) {
         const { dict, close } = await fromDisk(file)
         for (const w of words) { const r = await find(dict, lang, w); console.log(`\n${w}: ${r.how ?? 'not found'}`); for (const p of r.parts ?? []) console.log('   part', JSON.stringify(p.entry)); for (const x of r.list) console.log('  ', x.relation ?? '', JSON.stringify(x.entry)); if (r.also.length) console.log('   also', r.also.map(x => x.entry.w).join(', ')) }
         await close()
     } else {
-        const source = path.join(folder, 'source', lang.edition + '-extract.jsonl.gz')
+        const start = Date.now(), source = pair ? path.join(folder, partsOfId(code).code + '.dictionary') : path.join(folder, 'source', lang.edition + '-extract.jsonl.gz')
         if (!fs.existsSync(source)) { console.error('Missing: ' + source); process.exit(1) }
         const second = lang.other && path.join(folder, 'source', lang.other.code + '-extract.jsonl.gz')
         if (second && !fs.existsSync(second)) { console.error('Missing: ' + second); process.exit(1) }
-        const start = Date.now(), r = await build(lines(source, code), lang, { date: fs.statSync(source).mtime.toISOString().slice(0, 10), ...second && { more: lines(second, code) } })
+        const r = pair ? await buildPair(folder, code, { deflate }) : await build(lines(source, code), lang, { date: fs.statSync(source).mtime.toISOString().slice(0, 10), ...second && { more: lines(second, code) } })
         fs.writeFileSync(file + '.part', r.bytes); fs.renameSync(file + '.part', file)
         const { bytes, ...rest } = r; fs.writeFileSync(file + '.json', JSON.stringify({ size: bytes.length, ...rest }, null, 1))
         console.log(`For web/js/dictionary/list.js, with the next version if this one was published:\n    ${code}: { version: 1, size: ${bytes.length}, sha256: '${crypto.createHash('sha256').update(bytes).digest('hex')}' },`)

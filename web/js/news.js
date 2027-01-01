@@ -4,6 +4,9 @@
 // show: a demonstration of demos.js, behind the button "Show Me"; for what has to be found or done, not for what is there to see.
 
 export const NEWS = [
+    { version: '1.6', rows: [
+        { icon: 'lookup', title: 'Look Up in another language', text: 'German explained in English, Arabic or French.', show: 'explain' },
+    ] },
     { version: '1.5', rows: [
         { icon: 'lookup', title: 'Look Up, even offline', text: 'Hold a word to see what it means.', show: 'lookup' },
         { icon: 'tabDiscover', title: 'Free books in Discover', text: 'Nearly 500, in five languages.' },

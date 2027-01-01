@@ -218,7 +218,7 @@ async function read(dict, word, before, who = false, next = false, after = '') {
             const own = await dict.word(middle)
             own.forEach((x, i) => {
                 const entry = JSON.parse(x), about = { who: who && entry.w === 'مَنْ', short: middle.length === 1, alone: /^(?:أَنْ|إِنْ|لٰكِنْ|كَأَنْ)$/.test(entry.w), // "لأنها" is from أَنَّ
-                    id: middle + ' ' + i, verb: entry.k === 'v', noun: nominal(entry.k), adjective: entry.k === 'a', past: entry.k === 'v', name: !!entry.n, little: LITTLE.test(entry.p), subject: SUBJECT.has(entry.w), own: true, kind: entry.k, woman: entry.q < 6 && /^female/.test(entry.s[0].t), twin: own.length > 1, deed: +/^.o.$/.test(shapeOf(entry.w).signs.join('')) }
+                    id: middle + ' ' + i, verb: entry.k === 'v', noun: nominal(entry.k), adjective: entry.k === 'a', past: entry.k === 'v', name: !!entry.n, little: LITTLE.test(entry.p), subject: SUBJECT.has(entry.w), own: true, kind: entry.k, woman: !!entry.fe || entry.q < 6 && /^female/.test(entry.s[0]?.t), twin: own.length > 1, deed: +/^.o.$/.test(shapeOf(entry.w).signs.join('')) }
                 consider(shapeOf(entry.w), entry.q + (tail ? 0 : round(entry.w, before, after)), about, async () => ({ entry, ...isPast(entry) && { relation: 'past tense: he', itself: true } }))
             })
             for (const l of (await dict.form(middle)).map(x => link(middle, x))) {
@@ -244,7 +244,7 @@ async function read(dict, word, before, who = false, next = false, after = '') {
 }
 
 /** A verb has its page under "he did", but the page says "to do": what the book has is the past. Not "ليس" (is not), "تعال" (come!). */
-const isPast = ({ k, g, w, s }) => k === 'v' && (g || /^(?:\([^)]*\) )?to /.test(s[0]?.t)) && /[\u064eىا]\u0651?$/.test(w) && !/\s/.test(w) && w !== 'عَسَى'
+const isPast = ({ k, g, w, s, to }) => k === 'v' && (g || to || /^(?:\([^)]*\) )?to /.test(s[0]?.t)) && /[\u064eىا]\u0651?$/.test(w) && !/\s/.test(w) && w !== 'عَسَى'
 
 /** Can these little words stand with this one at all? */
 const fits = ({ needs }, tail, r) => {

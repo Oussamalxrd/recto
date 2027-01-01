@@ -9,9 +9,10 @@ import { off } from './trial.js'
 import { h, fill, button, haptic, sheet, sheetCard, halfOf, menuCard, menuComes, menuGoes, pickRow, pickMenu, move, calm } from './ui.js'
 import { DEMOS, storyOf } from './demos.js'
 import { ROOM } from './passagemenu.js'
-import { entryCard, results, furtherWays } from './lookup.js'
+import { entryCard, results, furtherWays, switchOf } from './lookup.js'
+import { rowOf, cardOf, weighs } from './dictionaries.js'
 import { shelf } from './dictionary/shelf.js'
-import { languages, nameOf } from './dictionary/languages.js'
+import { languageFor, partsOfId, nameOf, titleOf } from './dictionary/languages.js'
 import { mostlyRight } from './direction.js'
 import { resolveStyle, fontStack } from './engine/style.js'
 import { layOut, LOW } from './engine/metrics.js'
@@ -109,12 +110,17 @@ class Stage {
         return this.#menu(this.#rect(this.#target(label).querySelector('.pick-end')), pickMenu(list, chosen, () => {}, note))
     }
 
-    /** The panel of Look Up with what was found, at the height it rests at. */
-    lookUp(code, { word, found, source }) {
-        const dict = { meta: { source } }, { H } = this
+    #answer(id, { word, found, source, explained }) {
+        const lang = languageFor(id)
+        return results(entryCard, lang, { meta: { source: !explained?.[id] ? source : lang.explained === 'fr' ? 'Wiktionnaire' : 'Wiktionary' } }, { word, list: explained?.[id] ?? found })
+    }
+    /** The panel of Look Up with what was found, at the height it rests at. ids: of several dictionaries, for the switch between them. */
+    lookUp(code, text, ids) {
+        const { word } = text, { H } = this, which = ids && switchOf(ids, code, () => {})
+        which?.querySelectorAll('button').forEach((b, i) => { b.dataset.at = ids[i] })
         this.marked?.hold()
         const { panel, bar } = sheetCard({ title: word, size: 'half', cls: 'lookup.resting', left: h('button', { hidden: true }), right: button('close', 'Close', null, 'round.fill'),
-            body: h('div.pad.finds', h('div.answer', results(entryCard, languages[code], dict, { word, list: found })), furtherWays(word)) })
+            body: h('div.pad.finds', which ? h('div.which', which) : null, h('div.answer', this.#answer(code, text)), furtherWays(word)) })
         const head = bar.querySelector('.title')
         head.dir = 'auto'
         if (mostlyRight(word)) head.lang = 'ar'
@@ -130,6 +136,29 @@ class Stage {
             move(panel, [{ transform: `translateY(${H + 40}px)` }, { transform: `translateY(${home}px)` }], { spring: [.44, .92] })
             if (lift) move(this.sheet, [{ translate: 'none' }, { translate: `0 ${-lift}px` }], { spring: [.44, .92] })
         } }
+    }
+
+    /** The same panel after a tap on its switch. */
+    explain(ids, id, text) {
+        const panel = this.screen.querySelector('.sheet.lookup'), which = panel.querySelector('.segmented')
+        which.style.setProperty('--i', ids.indexOf(id))
+        which.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-selected', ids[i] === id))
+        fill(panel.querySelector('.answer'), this.#answer(id, text))
+        return {}
+    }
+    /** The page Dictionaries, at the card of a language that has its own one already. */
+    dictionaries(code) {
+        const note = id => h('small', weighs(shelf.of(id).size)), act = (id, label, cls) => h('div.does', h('button' + cls, { type: 'button', 'data-at': 'get ' + id }, label))
+        const card = cardOf(shelf.allOf(code).map(id => id === code ? rowOf(titleOf(id), false, note(id), act(id, 'Delete', '.away')) : rowOf(nameOf(partsOfId(id).into), shelf.of(id).beta, note(id), act(id, 'Download', '.main'))))
+        const { panel } = sheetCard({ title: 'Dictionaries', size: 'large', left: button('left', 'Back', null, 'round'), right: button('close', 'Close', null, 'round'), body: h('div.pad.dictionaries', card) })
+        return this.#layer(h('div.scrim'), panel)
+    }
+    /** One that has been downloaded. */
+    got(id) {
+        const b = this.#target('get ' + id)
+        b.textContent = 'Delete'
+        b.className = 'away'
+        return {}
     }
 
     /** The page Settings, at the rows for clock and battery. They stand as at the start, whatever the reader has chosen. */
@@ -248,7 +277,7 @@ const missing = async code => {
 export const showMe = (id, from) => {
     haptic()
     const [last] = books().filter(b => b.opened).sort((a, b) => b.opened - a.opened)
-    const demo = DEMOS[id]({ language: storyOf(last, navigator.language), ownBar: phoneBar.canHide })
+    const demo = DEMOS[id]({ language: storyOf(last, navigator.language), phone: navigator.language, ownBar: phoneBar.canHide })
     const box = h('div.demo-stage', { 'aria-hidden': true }), list = h('ol.demo-steps', { tabIndex: -1, 'aria-label': 'Steps' }, demo.steps.map(s => h('li', h('span', s.say)))), note = h('p.quiet.demo-note', { hidden: true })
     let turn = 0, ended = false, size = null
     const mark = now => [...list.children].forEach((li, i) => {

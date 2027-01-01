@@ -9,7 +9,7 @@
 // Texts are shortened, never rewritten. What was left out is counted in `left`.
 const MOST = { own: 2, example: 260, quote: 140, source: 80, origin: 700, synonyms: 24, phrases: 30 }
 
-const tidy = s => (s ?? '').replace(/ᵂᴾ/g, '').replace(/\^\((?:→ [^)]*|\[[^\]]*\]|)\)/g, '').replace(/\s+/g, ' ').replace(/ ([,;.:)])/g, '$1').replace(/\( /g, '(').trim()
+export const tidy = s => (s ?? '').replace(/ᵂᴾ/g, '').replace(/\^\((?:→ [^)]*|\[[^\]]*\]|)\)/g, '').replace(/\s+/g, ' ').replace(/ ([,;.:)])/g, '$1').replace(/\( /g, '(').trim()
 /** Cut at the end of a sentence, or else of a word, and say so. */
 export function shorten(s, most) {
     if (s.length <= most) return s
@@ -119,5 +119,5 @@ export function reader(lang) {
         }
         return out
     }
-    return { entry: lang.trim ? e => { const x = entry(e); return x && lang.trim(e, x, count) } : entry, forms, left, unknown }
+    return { entry: lang.trim ? e => { const x = entry(e); return x && lang.trim(e, x, count) } : entry, forms, labels, left, unknown }
 }

@@ -2,7 +2,7 @@
 // The dictionaries on this device, and those on their way to it. A download goes on when the panel or the book is closed.
 // Which ones exist is in list.js; where the files are, in browser.js and phone.js.
 import { open } from './file.js'
-import { languages } from './languages.js'
+import { languages, languageFor, INTO } from './languages.js'
 import { list } from './list.js'
 import { browser } from './browser.js'
 import { phone } from './phone.js'
@@ -36,10 +36,15 @@ export class Shelf extends EventTarget {
     /** Every language there is a dictionary for, on this device or to download. */
     get codes() { return [...new Set([...Object.keys(this.#list), ...this.here.keys()])].filter(c => languages[c]) }
 
+    /** All dictionaries for one language, its own first: "de", "de-en", "de-ar", "de-fr". On this device or to download. */
+    allOf(code) { return [code, ...INTO.map(into => `${code}-${into}`)].filter(id => languageFor(id) && (this.#list[id] || this.here.has(id))) }
+    /** Those of them that are here, as last looked. */
+    hereOf(code) { return this.allOf(code).filter(id => this.here.has(id)) }
+
     /** What there is to say about one, as last looked. part: of a download, from 0 to 1; wrong: why the last one failed. */
     of(code) {
         const item = this.#list[code], here = this.here.get(code), { part, wrong } = this.#jobs.get(code) ?? {}
-        return { size: (item ?? here)?.size, here: here?.version, newer: !!here && item?.version > here.version, part, wrong, offered: !!item }
+        return { size: (item ?? here)?.size, here: here?.version, newer: !!here && item?.version > here.version, part, wrong, offered: !!item, ...item?.beta && { beta: true } }
     }
 
     /** Ends when the dictionary is there, or doesn't come; of() then says why. */
@@ -72,7 +77,7 @@ export class Shelf extends EventTarget {
 
     /** The dictionary of a language, open for reading, or null if it isn't on this device. Fails if it is, but can't be read. */
     async dictionary(code) {
-        const here = languages[code] && (await this.look()).get(code)
+        const here = languageFor(code) && (await this.look()).get(code)
         if (!here) { this.#opened.delete(code); return null }
         let o = this.#opened.get(code)
         if (o?.version !== here.version) {

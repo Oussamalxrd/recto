@@ -158,11 +158,11 @@ test('Dictionaries.java', { skip, timeout: 120000 }, async t => {
     const m = machine('Orders'), { at, said, order, hear } = m
     const bytes = crypto.randomBytes(3e6), sha = crypto.createHash('sha256').update(bytes).digest('hex')
     fs.mkdirSync(at('place'))
-    for (const code of ['de', 'fr', 'es', 'it', 'pt']) fs.writeFileSync(at('place', code + '.dictionary'), bytes)
+    for (const code of ['de', 'de-en', 'fr', 'es', 'it', 'pt']) fs.writeFileSync(at('place', code + '.dictionary'), bytes)
     const place = dictionaries(at('place')), mute = new Set(), asked = []
     place.state.pause = 10
     const server = http.createServer((q, a) => {
-        const code = /([a-z]+)-\d+\.dictionary$/.exec(q.url)?.[1]
+        const code = /([a-z]+(?:-[a-z]+)?)-\d+\.dictionary$/.exec(q.url)?.[1]
         asked.push(code)
         if (mute.has(code)) return // takes the call and never says a word
         if (!place.answer(q, a)) { a.writeHead(404); a.end() }
@@ -190,6 +190,24 @@ test('Dictionaries.java', { skip, timeout: 120000 }, async t => {
         assert.deepEqual(files(), ['de-1.dictionary'])
         order('piece', 'de-1.dictionary', 1234567, 5000)
         assert.ok(Buffer.from((await hear(x => x.piece)).piece, 'base64').equals(bytes.subarray(1234567, 1239567)))
+        order('remove', 'de')
+        assert.deepEqual(await state(), { have: {}, coming: [] })
+    })
+    await t.test('German and German in English are two: neither takes the other away', async () => {
+        get('de-en')
+        assert.equal(await end('de-en'), 'done')
+        get('de') // what comes looks for an older one of its own kind
+        assert.equal(await end('de'), 'done')
+        assert.deepEqual(files(), ['de-1.dictionary', 'de-en-1.dictionary'])
+        assert.deepEqual(Object.keys((await state()).have).sort(), ['de', 'de-en'])
+        order('piece', 'de-en-1.dictionary', 100, 50)
+        assert.ok(Buffer.from((await hear(x => x.piece)).piece, 'base64').equals(bytes.subarray(100, 150)))
+        order('remove', 'de')
+        assert.deepEqual(Object.keys((await state()).have), ['de-en'])
+        get('de')
+        assert.equal(await end('de'), 'done')
+        order('remove', 'de-en')
+        assert.deepEqual(Object.keys((await state()).have), ['de'])
         order('remove', 'de')
         assert.deepEqual(await state(), { have: {}, coming: [] })
     })

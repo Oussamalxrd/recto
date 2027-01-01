@@ -20,6 +20,7 @@ const DEFAULTS = {
         topBar: 'phone', readingBar: 'none', batteryPercent: true,
         discover: true, discoverLanguage: 'auto', // the tab, and the language it opens in. Up to 1.5.3 `freeLanguage` was the one used last: no longer read
         freeBooks: null, freeLanguages: null, // null until the reader chooses, see discover.js
+        explainIn: {},  // book language -> the dictionary Look Up used last, if there are several: { de: 'de-en' }
         freeHow: false, // the steps for thahabi.org have been shown
         sort: 'recent', sorts: {}, view: 'grid', guideDim: 'medium', lastColor: 'yellow',
     },

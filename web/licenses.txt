@@ -871,6 +871,9 @@ The dictionaries for Look Up are not part of Recto; each comes when the reader t
 Their entries, and the few shown under Show Me on the page What's New, are by the authors of
 Wiktionary (https://www.wiktionary.org), from its English, French, German and Spanish editions;
 the Arabic dictionary and some Spanish entries are from the English one.
+Those that explain a language in another one are made from the edition written in that other
+language: in English from the English one, in French from the French one, in German from the German
+one. Those that explain a language in Arabic come from the tables of translations of the English one.
 They are licensed under the Creative Commons Attribution-ShareAlike 4.0 International License
 (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/) and remain under it, not under
 the licence of Recto. They were shortened and rearranged for Recto. Each entry in Look Up links

@@ -14,12 +14,13 @@
 //
 // Six to eight seconds altogether. Every step must also be clear as a picture that stands still.
 import { passageMenu } from './passagemenu.js'
-import { codeOf } from './dictionary/languages.js'
+import { codeOf, partsOfId, nameOf } from './dictionary/languages.js'
 import { lettersOf } from './direction.js'
 
 /**
  * A story of our own in every language there is a dictionary for, and what Recto's dictionary finds for the marked word: a meaning
- * out of Wiktionary (CC BY-SA 4.0: licenses.txt), shortened as in the dictionaries.
+ * out of Wiktionary (CC BY-SA 4.0: licenses.txt), shortened as in the dictionaries. explained: the same word in those that explain it in
+ * another language.
  */
 export const STORIES = {
     en: { source: 'Wiktionary',
@@ -31,6 +32,11 @@ export const STORIES = {
             '“So he is coming home,” he said at last, and folded the paper as carefully as if it were made of glass.',
             '“With the first boat,” said Nora. Far out on the water, someone had lit a second lantern.'],
         found: [{ entry: { w: 'quay', p: 'noun', i: '/kiː/', s: [{ t: 'A stone or concrete structure on navigable water used for loading and unloading vessels; a wharf.', l: ['nautical'] }] } }],
+        explained: {
+            'en-ar': [{ entry: { w: 'quay', p: 'noun', i: '/kiː/', s: [{ t: 'رَصِيف الْمِينَاء' }] } }],
+            'en-fr': [{ entry: { w: 'quay', p: 'noun', i: '/kiː/', s: [{ t: 'Quai d’un port.', l: ['marine'] }] } }],
+            'en-de': [{ entry: { w: 'quay', p: 'noun', i: '/kiː/', s: [{ t: 'Kai' }] } }],
+        },
     },
     ar: { source: 'Wiktionary',
         title: 'الرسالة', before: 'غادر آخر قارب الميناء قبل الغروب. أضاءت ', word: 'المنارة', after: ' الماء، ومشت ليلى نحوها ببطء والرسالة في يدها.',
@@ -42,6 +48,9 @@ export const STORIES = {
             'قالت ليلى: «مع أول قارب». وبعيدًا فوق الماء أضاء أحدهم مصباحًا ثانيًا.'],
         found: [{ entry: { w: 'مَنَارَة', p: 'noun', i: 'manāra', g: 'f.', r: 'ن و ر', s: [{ t: 'lighthouse' }, { t: 'beacon' }] }, parts: [['الْ', 'the']] },
             { entry: { w: 'أَنَارَ', p: 'verb', i: 'ʔanāra', g: 'form IV', s: [{ t: 'to light, to illuminate' }] }, relation: 'passive participle', parts: [['الْ', 'the']] }],
+        explained: {
+            'ar-fr': [{ entry: { w: 'مَنَارَة', p: 'noun', i: 'manāra', g: 'f.', r: 'ن و ر', s: [{ t: 'Phare.', l: ['architecture'] }, { t: 'Minaret.', l: ['religion'] }] }, parts: [['الْ', 'the']] }],
+        },
     },
     fr: { source: 'Wiktionnaire',
         title: 'La Lettre', before: 'Le dernier bateau était parti. Une seule lanterne brûlait encore sur le ', word: 'quai', after: ', et Nora s’en approcha, la lettre à la main.',
@@ -52,6 +61,11 @@ export const STORIES = {
             '« Alors il rentre à la maison », dit-il enfin, et il replia la feuille avec autant de soin que si elle avait été de verre.',
             '« Par le premier bateau », dit Nora. Au loin, sur l’eau, quelqu’un avait allumé une seconde lanterne.'],
         found: [{ entry: { w: 'quai', p: 'Nom commun', i: '/kɛ/', g: 'masculin', s: [{ t: 'Rivage d’un port de mer, qui sert pour le chargement et le déchargement des marchandises.', l: ['marine'] }] } }],
+        explained: {
+            'fr-en': [{ entry: { w: 'quai', p: 'Nom commun', i: '/kɛ/', g: 'masculin', s: [{ t: 'quay, wharf' }, { t: 'platform (of a station)' }] } }],
+            'fr-ar': [{ entry: { w: 'quai', p: 'Nom commun', i: '/kɛ/', g: 'masculin', s: [{ t: 'رَصِيف الْمِينَاء' }, { t: 'رَصِيف' }] } }],
+            'fr-de': [{ entry: { w: 'quai', p: 'Nom commun', i: '/kɛ/', g: 'masculin', s: [{ t: 'Bahnsteig' }, { t: 'befestigtes Ufer in einem Hafen; Kai' }] } }],
+        },
     },
     de: { source: 'Wiktionary',
         title: 'Der Brief', before: 'Das letzte Boot war fort. Nur eine Laterne brannte noch am ', word: 'Ufer', after: ', und Nora ging mit dem Brief in der Hand auf sie zu.',
@@ -62,6 +76,11 @@ export const STORIES = {
             '„Er kommt also nach Hause“, sagte er schließlich und faltete das Blatt so vorsichtig zusammen, als wäre es aus Glas.',
             '„Mit dem ersten Boot“, sagte Nora. Weit draußen auf dem Wasser hatte jemand eine zweite Laterne angezündet.'],
         found: [{ entry: { w: 'Ufer', p: 'Substantiv', i: '[ˈuːfɐ]', g: 'das', s: [{ t: 'Randbereich zwischen Gewässer und Land' }] } }],
+        explained: {
+            'de-en': [{ entry: { w: 'Ufer', p: 'Substantiv', i: '[ˈuːfɐ]', g: 'das', s: [{ t: 'shore, shoreline' }, { t: 'bank', l: ['of a river'] }] } }],
+            'de-ar': [{ entry: { w: 'Ufer', p: 'Substantiv', i: '[ˈuːfɐ]', g: 'das', s: [{ t: 'شَاطِئ، سَاحِل' }, { t: 'ضِفَّة' }] } }],
+            'de-fr': [{ entry: { w: 'Ufer', p: 'Substantiv', i: '[ˈuːfɐ]', g: 'das', s: [{ t: 'Rive, bord.' }, { t: 'Rivage.' }] } }],
+        },
     },
     es: { source: 'Wikcionario',
         title: 'La carta', before: 'El último barco ya se había ido. En el muelle solo seguía encendido un ', word: 'farol', after: ', y Nora caminó hacia él con la carta en la mano.',
@@ -101,6 +120,29 @@ export const DEMOS = {
                 { say: 'See what it means, right on the page.', do: [['show', 'panel'], ['away']] },
             ],
             note: s => s.missing(language),
+        }
+    },
+    // for a language that is explained in no other one the German story; the other language is the phone's, if there is that one
+    explain: ({ language, phone }) => {
+        const code = STORIES[language].explained ? language : 'de', text = STORIES[code], all = Object.keys(text.explained)
+        const id = all.find(i => i === `${code}-${codeOf(phone)}`) ?? all[0], ids = [code, id], { into } = partsOfId(id)
+        return {
+            title: 'Look Up in Another Language',
+            scene: s => s.page(code, text),
+            parts: {
+                shelf: s => s.dictionaries(code),
+                got: s => s.got(id),
+                marks: s => s.marks('word'),
+                panel: s => s.lookUp(code, text, ids),
+                other: s => s.explain(ids, id, text),
+            },
+            start: ['shelf'],
+            steps: [
+                { say: 'In Settings, open Dictionaries. Tap Download.', do: [['tap', 'get ' + id], ['show', 'got'], ['away']], then: [['hide', 'shelf']] },
+                { say: 'Look up a word in your book.', do: [['hold', 'word'], ['show', 'marks'], ['show', 'panel']] },
+                { say: `Tap ${into.toUpperCase()} to read it in ${nameOf(into)}.`, do: [['tap', id], ['show', 'other'], ['away']] },
+            ],
+            note: () => 'Recto remembers your last choice for each language.',
         }
     },
     clock: ({ ownBar }) => ownBar ? {

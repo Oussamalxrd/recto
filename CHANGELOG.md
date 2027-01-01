@@ -2,6 +2,16 @@
 
 The section of a version becomes its release notes, which the app shows with the update. Its first line, if it has 30 characters or fewer, also stands on the card on Home.
 
+## 1.6
+
+Look Up in another language
+
+- Look Up can explain a word in another language now: German in English, Arabic or French, English in Arabic, French or German, French in English, Arabic or German, and Arabic in French (Beta), beside English as before.
+- Each is a small download of its own, 1 to 8 MB, under Settings, Dictionaries, "Explain in". Nothing is downloaded until you tap it, and after that it works offline.
+- If you have more than one for a language, Look Up shows a small switch, such as DE | EN | AR. It remembers your last choice for each language.
+- German verbs in two parts, compound words and Arabic words with their prefixes are found in all of them, and the grammar is in the language you chose.
+- Beta means that many words have no meaning yet. Look Up says so then, and doesn't show another word instead.
+
 ## 1.5.4
 
 New covers, smoother Discover

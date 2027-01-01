@@ -1,14 +1,15 @@
 // Recto. Copyright (C) 2026 Oussamalxrd. SPDX-License-Identifier: AGPL-3.0-only
 // Look Up: a panel over the lower half of the page, or beside the word on a wide screen, with what the dictionary says about it.
-// Nothing here goes online but "Search Web" and "Download", and only when they are tapped. What is said in an entry is in the entry's language,
-// and so are its headings; what Recto itself says is in English.
-import { save } from './store.js'
-import { h, fill, iconEl, button, menu, sheet, haptic, move } from './ui.js'
+// Nothing here goes online but "Search Web" and "Download", and only when they are tapped. What is said in an entry is in the language it is
+// explained in, and so are its headings; what Recto itself says is in English. A language may have several dictionaries, each explaining it in
+// another one. They are told apart by an id, "de" or "de-en"; a small switch goes from one to the next.
+import { db, save } from './store.js'
+import { h, fill, iconEl, button, menu, sheet, segmented, haptic, move } from './ui.js'
 import { find } from './dictionary/find.js'
 import { mostlyRight } from './direction.js'
 import { shelf } from './dictionary/shelf.js'
 import { dictionaryRow, dictionariesSheet } from './dictionaries.js'
-import { languages, forCard, nameOf, titleOf, codeOf } from './dictionary/languages.js'
+import { languageFor, partsOfId, forCard, nameOf, titleOf, codeOf } from './dictionary/languages.js'
 
 const SLOW = 250 // ms before the panel says that it is looking
 const FEW = 3 // synonyms on a card
@@ -18,6 +19,8 @@ const outside = (href, props, ...kids) => h('a', { href, target: '_blank', rel: 
 
 /** The dictionary to look in: what the reader has chosen for this book, or else its own language. Null if that is unknown. */
 const languageOf = rec => rec.lookUpIn ?? codeOf(rec.lang)
+/** Which of a language's dictionaries: the one used last, or else the first one that is here, its own before all others. */
+const dictionaryFor = code => { const here = shelf.hereOf(code), last = db.prefs.explainIn?.[code]; return here.includes(last) ? last : here[0] ?? code }
 
 /** One card's worth: the word's meanings, or for a word whose only meaning is its grammar what else one can say for it. */
 const short = (lang, entry) => {
@@ -27,24 +30,26 @@ const short = (lang, entry) => {
 }
 
 const labels = l => l?.length ? h('i.mood', l.join(', ') + ': ') : null
-const kindOf = e => [e.p, e.g].filter(Boolean).join(', ')
+const kindOf = (lang, e) => [lang.kind?.(e.p) ?? e.p, e.g && (lang.gender?.(e.g) ?? e.g)].filter(Boolean).join(lang.explained === 'ar' ? '، ' : ', ')
 
 /** Words of the language that is explained, where the entry itself is in another: Arabic, from right to left, in an English one. */
 const theirs = (lang, ...kids) => lang.explained ? h('bdi', { lang: lang.code, dir: lang.dir ?? 'ltr' }, ...kids) : kids
 /** What the entry is written in, for the element round it. */
-const spoken = lang => ({ lang: lang.explained ?? lang.code, dir: lang.explained ? 'ltr' : lang.dir ?? 'ltr' })
+const spoken = lang => ({ lang: lang.explained ?? lang.code, dir: (lang.explained ?? lang.code) === 'ar' ? 'rtl' : 'ltr' })
+/** The word is known, but nobody has explained it in this language yet. Recto says so itself, and shows no other word instead. */
+const silent = lang => h('p.meaning.none', { lang: 'en', dir: 'ltr' }, `Wiktionary has no ${nameOf(lang.into)} meaning for it yet.`)
 
 /** word: as it stands in the book; what: how it belongs to the entry, if that is about another word. */
 const heading = (lang, entry, what, more) => [
     h('div.lemma', h('b', theirs(lang, entry.w)), entry.i ? h('span.ipa', entry.i) : null),
-    h('p.kind', kindOf(entry), entry.r ? h('span', 'root ', theirs(lang, entry.r)) : null, more ? h('span', more) : null),
+    h('p.kind', kindOf(lang, entry), entry.r ? h('span', (lang.words.root ?? 'root') + ' ', theirs(lang, entry.r)) : null, more ? h('span', more) : null),
     what ? h('p.kind', what) : null]
 
 /** "وَ and + الْ the + plural of كِتَاب + ـهم their": the little words that Arabic writes together with the next one. */
 const together = (lang, { entry, relation: said, parts = [], itself }, whole) => {
     if (said === undefined && !parts.length) return null
-    const small = ([form, means]) => h('i.joined', theirs(lang, form), ' ' + means), behind = parts.filter(([form]) => form[0] === 'ـ')
-    const is = said && (whole ? said : lang.brief(said)).replace(/: ([^;]+)/g, ' ($1)')
+    const small = ([form, means]) => h('i.joined', theirs(lang, form), ' ' + (lang.joined?.(means) ?? means)), behind = parts.filter(([form]) => form[0] === 'ـ')
+    const is = said && (whole ? lang.form?.(said) ?? said : lang.brief(said)).replace(/: ([^;]+)/g, ' ($1)')
     if (itself && !parts.length) return is
     const all = [...parts.filter(p => !behind.includes(p)).map(small), [is && `${is} ${lang.words.of} `, theirs(lang, entry.w)], ...behind.map(small)]
     return all.map((x, i) => [i ? ' + ' : null, x])
@@ -53,7 +58,8 @@ const together = (lang, { entry, relation: said, parts = [], itself }, whole) =>
 const relation = (lang, word, x, whole) => {
     if (lang.readings) return together(lang, x, whole)
     if (x.relation === undefined) return null
-    const said = whole ? x.relation : lang.brief(x.relation)
+    const said = whole ? lang.form?.(x.relation) ?? x.relation : lang.brief(x.relation)
+    if (lang.into) return [theirs(lang, word), `: ${said ? `${said} ${lang.words.of}` : lang.words.formOf} `, theirs(lang, x.entry.w)]
     const of = lang.ofWord?.(x.entry.w) ?? `${lang.words.of} ${x.entry.w}`
     return `${word}: ${said ? `${said} ${of}` : `${lang.words.formOf} ${lang.ofWord ? of : x.entry.w}`}`
 }
@@ -65,8 +71,8 @@ export const entryCard = (lang, dict, word, all, { what, less, onclick } = {}) =
     return h('button.entry-card', { type: 'button', onclick },
         h('div', spoken(lang), heading(lang, entry, what ?? relation(lang, word, all[0])),
             meanings.map((m, i) => h('p.meaning', meanings.length > 1 ? h('span.no', i + 1) : null, h('span', entry.e ? { lang: entry.e } : {}, labels(m.l), m.t))),
-            same.length ? h('p.meaning', h('span', same.join(', '))) : null),
-        less ? null : h('small.source', { lang: 'en' }, dict.meta.other?.[entry.e]?.source ?? dict.meta.source, lang.explained ? ` · ${titleOf(lang.code)}` : entry.e ? ` · explained in ${nameOf(entry.e)}` : null), iconEl('right', 'go'))
+            same.length ? h('p.meaning', h('span', same.join(', '))) : null, entry.s.length ? null : silent(lang)),
+        less ? null : h('small.source', { lang: 'en' }, dict.meta.other?.[entry.e]?.source ?? dict.meta.source, lang.explained ? ` · ${titleOf(lang.id ?? lang.code)}` : entry.e ? ` · explained in ${nameOf(entry.e)}` : null), iconEl('right', 'go'))
 }
 const line = (...kids) => h('p.says', ...kids)
 
@@ -78,13 +84,23 @@ export const results = (card, lang, dict, r) => {
         cards.push(...verb.sure || !base ? [two, base] : [base, two])
     } else cards.push(base)
     // without vowel signs nobody can be sure, so what else the word may be stands there too
-    if (lang.readings && r.list.length > 1) cards.push(line('It could also be:'), ...r.list.slice(1, 1 + ELSE).map(x => card(lang, dict, r.word, [x], { less: true })))
+    const others = lang.readings ? r.list.slice(1).filter(x => x.entry.s.length).slice(0, ELSE) : []
+    if (others.length) cards.push(line('It could also be:'), ...others.map(x => card(lang, dict, r.word, [x], { less: true })))
     if (parts) cards.push(line(`Not in the ${nameOf(lang.code)} dictionary as one word. It is made of:`), ...parts.map(p => card(lang, dict, p.entry.w, p.all.map(entry => ({ entry })))))
     return cards.filter(Boolean)
+}
+/** The small switch between the dictionaries of a language: what each explains it in. */
+export const switchOf = (ids, id, onpick) => {
+    const into = ids.map(i => partsOfId(i).into), el = segmented(into.map(c => c.toUpperCase()), ids.indexOf(id), i => onpick(ids[i]), { label: 'Explained in' })
+    el.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-label', nameOf(into[i])))
+    return el
 }
 /** The two rows under every answer. */
 export const furtherWays = (text, manage) => h('div.ways', outside(webSearch(text), { className: 'way' }, h('span', 'Search Web'), iconEl('search')),
     h('button.way', { type: 'button', onclick: manage }, h('span', 'Manage Dictionaries'), iconEl('right')))
+
+/** The page a meaning is from. In a table of translations it is that of the other word: "Ufer" from "rivage". */
+const pageOf = (lang, { meta }, { w, b }) => outside(meta.site + 'wiki/' + encodeURIComponent((b ?? lang.page?.(w) ?? w).replaceAll(' ', '_')) + (!b && /\/\/en\./.test(meta.site) ? '#' + nameOf(lang.code) : ''), {}, meta.source)
 
 /** Everything the dictionary has about one entry. */
 const wholeEntry = (lang, dict, entry, what) => {
@@ -93,13 +109,13 @@ const wholeEntry = (lang, dict, entry, what) => {
     const example = x => lang.explained ? h('p.example.both', theirs(lang, x[0]), h('small', x[1])) : quoted(x)
     const quoted = x => { const [text, from] = [x].flat(); return h('p.example', text, from ? h('small', entry.e ? { lang: entry.e } : {}, from) : null) }
     return h('article.entry', heading(lang, entry, what, entry.y && entry.y !== entry.w ? entry.y : null),
-        entry.f?.length ? h('p.forms', entry.f.map(([name, form]) => h('span', h('i', name + ' '), theirs(lang, form)))) : null,
-        entry.s.length ? h('ol', entry.s.map((m, i) => h('li', h('span.no', m.n ?? i + 1), h('div', h('p', entry.e ? { lang: entry.e } : {}, labels(m.l), m.t), (m.x ?? []).map(example))))) : null,
+        entry.f?.length ? h('p.forms', entry.f.map(([name, form]) => h('span', h('i', (lang.form?.(name) ?? name) + ' '), theirs(lang, form)))) : null,
+        entry.s.length ? h('ol', entry.s.map((m, i) => h('li', h('span.no', m.n ?? i + 1), h('div', h('p', entry.e ? { lang: entry.e } : {}, labels(m.l), m.t), (m.x ?? []).map(example))))) : silent(lang),
         entry.sy?.length ? section(words.synonyms, lang.explained ? entry.sy.map(([, list]) => h('p', theirs(lang, list.join('، ')))) : entry.sy.map(([no, list]) => h('p', no ? h('span.no', no) : null,
             list.map(w => { const [name, label] = [w].flat(); return label ? `${name} (${label})` : name }).join(', ')))) : null,
         entry.ph?.length ? section(words.phrases, entry.ph.map(p => { const [text, means] = [p].flat(); return h('p', h('span', text), means ? h('span.means', ' – ' + means) : null) })) : null,
         entry.o ? section(words.origin, h('p', entry.o)) : null,
-        h('p.source', [entry.e && dict.meta.other?.[entry.e], !entry.a && dict.meta].filter(Boolean).map(m => [outside(m.site + 'wiki/' + encodeURIComponent((lang.page?.(entry.w) ?? entry.w).replaceAll(' ', '_')) + (m.part ? '#' + m.part : ''), {}, m.source), ', ']),
+        h('p.source', { lang: 'en', dir: 'ltr' }, lang.into ? entry.s.length ? [pageOf(lang, dict, entry), ', '] : null : [entry.e && dict.meta.other?.[entry.e], !entry.a && dict.meta].filter(Boolean).map(m => [outside(m.site + 'wiki/' + encodeURIComponent((lang.page?.(entry.w) ?? entry.w).replaceAll(' ', '_')) + (m.part ? '#' + m.part : ''), {}, m.source), ', ']),
             outside(dict.meta.licenceUrl, {}, dict.meta.licence)))
 }
 
@@ -111,7 +127,7 @@ const wholeEntry = (lang, dict, entry, what) => {
 export const lookUpSheet = ({ reader, text, before, after, box, onclose }) => {
     const { rec } = reader, shown = text.replace(/\s+/g, ' ').trim()
     const back = button('left', 'Back', () => home(), 'round.fill')
-    const main = h('div.pad.finds'), whole = h('div.pad.whole', { hidden: true })
+    const which = h('div.which', { hidden: true }), said = h('div'), main = h('div.pad.finds', which, said), whole = h('div.pad.whole', { hidden: true })
     let turn = 0 // counts the answers asked for: a late one is thrown away
 
     const paint = () => {
@@ -167,7 +183,7 @@ export const lookUpSheet = ({ reader, text, before, after, box, onclose }) => {
     /** One card; what opens with it is everything about all of its entries. */
     const card = (lang, dict, word, all, { what, less } = {}) => {
         const el = entryCard(lang, dict, word, all, { what, less, onclick: () => open(el, all[0].entry.w, h('div', spoken(lang),
-            all.map((x, i) => wholeEntry(lang, dict, x.entry, i || !what ? relation(lang, word, x, true) : what)))) })
+            all.filter((x, i) => !i || x.entry.s.length).map((x, i) => wholeEntry(lang, dict, x.entry, i || !what ? relation(lang, word, x, true) : what)))) })
         return h('div', el)
     }
 
@@ -189,8 +205,8 @@ export const lookUpSheet = ({ reader, text, before, after, box, onclose }) => {
     /** Dictionaries of other languages that know the word too, in one quiet line. */
     const others = async (code, mine) => {
         const found = []
-        for (const c of [...shelf.here.keys()].filter(c => c !== code && languages[c])) {
-            const lang = languages[c], dict = await shelf.dictionary(c).catch(() => null), r = dict && await find(dict, lang, text).catch(() => null)
+        for (const c of new Set([...shelf.here.keys()].filter(languageFor).map(id => partsOfId(id).code).filter(c => c !== code))) {
+            const id = dictionaryFor(c), lang = languageFor(id), dict = await shelf.dictionary(id).catch(() => null), r = dict && await find(dict, lang, text).catch(() => null)
             if (r?.list.length) found.push([c, () => { const el = results(card, lang, dict, r); row.replaceWith(...el) }])
         }
         if (mine !== turn || !found.length) return
@@ -203,33 +219,55 @@ export const lookUpSheet = ({ reader, text, before, after, box, onclose }) => {
         : shelf.of(code).offered ? `There is no ${nameOf(code)} dictionary on this device yet.` : `There is no dictionary for ${nameOf(code) ?? code} yet.`),
     code && shelf.of(code).offered ? h('div.ways', dictionaryRow(code, { dark: reader.style.dark, offer: true })) : null]
 
-    let used // the version the answer on the screen is from, or none
+    /** DE | EN | AR, if there are several dictionaries for this language. It stays as it is while the answer below it changes. */
+    let offered = ''
+    const offer = (code, id) => {
+        const all = shelf.hereOf(code), now = all.length > 1 ? all.join() : ''
+        which.hidden = !now
+        if (now === offered && which.at === id) return
+        offered = now
+        which.at = id
+        if (!now) return fill(which)
+        const el = switchOf(all, id, next => {
+            which.at = next
+            db.prefs.explainIn = { ...db.prefs.explainIn, [code]: next }
+            save()
+            look()
+        })
+        fill(which, el)
+    }
+
+    const state = () => JSON.stringify(shelf.hereOf(languageOf(rec)).map(id => [id, shelf.of(id).here]))
+    let used // the dictionaries there were for the answer on the screen, with their versions
     const look = async () => {
-        const mine = ++turn, code = languageOf(rec), lang = languages[code]
-        const show = (answer, extra) => { if (mine === turn) fill(main, h('div.answer', answer), extra, ways()) }
+        const mine = ++turn, code = languageOf(rec)
+        let id = code
+        const show = (answer, extra) => { if (mine === turn) fill(said, h('div.answer', answer), extra, ways()) }
         const wait = setTimeout(() => show(line('Looking it up…')), SLOW)
         try {
             await shelf.look()
             if (mine !== turn) return
-            used = shelf.of(code).here
-            const dict = code ? await shelf.dictionary(code) : null
+            used = state()
+            if (code) id = dictionaryFor(code)
+            offer(code, id)
+            const lang = languageFor(id), dict = code ? await shelf.dictionary(id) : null
             if (!dict) show(missing(code), chooser(code))
             else {
                 const r = await find(dict, lang, text, { before, after })
                 const cards = results(card, lang, dict, r)
-                const none = !cards.length && line(`“${shown.length > 60 ? shown.slice(0, 60) + '…' : shown}” isn’t in the ${nameOf(code)} dictionary.`)
+                const none = !cards.length && line(`“${shown.length > 60 ? shown.slice(0, 60) + '…' : shown}” isn’t in the ${nameOf(code)} dictionary${lang.into ? `, explained in ${nameOf(lang.into)}` : ''}.`)
                 show(none || cards, none || rec.lookUpIn ? chooser(code) : null)
             }
             others(code, mine)
         } catch (e) {
             if (mine !== turn) return
-            if (!(await shelf.look()).has(code)) return look() // deleted in this moment
+            if (!(await shelf.look()).has(id)) return look() // deleted in this moment
             console.warn(e)
             show(line('The dictionary can’t be read. Delete it under Manage Dictionaries, then download it again.'))
         } finally { clearTimeout(wait) }
     }
     // downloaded, renewed or deleted while the panel is open
-    const other = () => { if (shelf.of(languageOf(rec)).here !== used) look() }
+    const other = () => { if (state() !== used) look() }
     look().then(() => { if (!s.closed) shelf.addEventListener('change', other) })
     return s
 }

@@ -36,7 +36,8 @@ import java.util.regex.Pattern;
  */
 final class Dictionaries {
     private static final String HOST = "https://oussamalxrd.github.io", PLACE = "/recto-dictionaries/", TAG = "Recto";
-    private static final Pattern FILE = Pattern.compile("([a-z]{2,3})-(\\d{1,6})\\.dictionary");
+    private static final String CODE = "[a-z]{2,3}(?:-[a-z]{2,3})?"; // "de", or "de-en": German explained in English
+    private static final Pattern FILE = Pattern.compile("(" + CODE + ")-(\\d{1,6})\\.dictionary");
     private static final long SPARE = 8L << 20; // bytes that stay free
     private static final int MOST = 8 << 20; // of one piece
 
@@ -86,7 +87,9 @@ final class Dictionaries {
 
     private static String name(String code, int version) { return code + "-" + version + ".dictionary"; }
     private File[] files(String code) {
-        File[] all = dir.listFiles((d, n) -> n.startsWith(code + "-"));
+        // never only what it begins with: "de-en-1.dictionary" is none of "de"
+        Pattern own = Pattern.compile(Pattern.quote(code) + "-\\d{1,6}\\.dictionary(?:\\.\\d+\\.part)?");
+        File[] all = dir.listFiles((d, n) -> own.matcher(n).matches());
         return all == null ? new File[0] : all;
     }
 
@@ -142,7 +145,7 @@ final class Dictionaries {
     private synchronized void onward(Job j, double part) { if (coming.get(j.code) == j) tell(j.code, "part", part); }
 
     synchronized void remove(String code) {
-        if (!code.matches("[a-z]{2,3}")) return;
+        if (!code.matches(CODE)) return;
         for (File f : files(code)) if (!f.getName().endsWith(".part")) f.delete();
     }
 
