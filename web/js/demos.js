@@ -49,6 +49,7 @@ export const STORIES = {
         found: [{ entry: { w: 'مَنَارَة', p: 'noun', i: 'manāra', g: 'f.', r: 'ن و ر', s: [{ t: 'lighthouse' }, { t: 'beacon' }] }, parts: [['الْ', 'the']] },
             { entry: { w: 'أَنَارَ', p: 'verb', i: 'ʔanāra', g: 'form IV', s: [{ t: 'to light, to illuminate' }] }, relation: 'passive participle', parts: [['الْ', 'the']] }],
         explained: {
+            'ar-de': [{ entry: { w: 'مَنَارَة', p: 'noun', i: 'manāra', g: 'f.', r: 'ن و ر', s: [{ t: 'Leuchtturm' }, { t: 'Minarett' }] }, parts: [['الْ', 'the']] }],
             'ar-fr': [{ entry: { w: 'مَنَارَة', p: 'noun', i: 'manāra', g: 'f.', r: 'ن و ر', s: [{ t: 'Phare.', l: ['architecture'] }, { t: 'Minaret.', l: ['religion'] }] }, parts: [['الْ', 'the']] }],
         },
     },

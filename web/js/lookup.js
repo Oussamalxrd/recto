@@ -84,7 +84,7 @@ export const entryCard = (lang, dict, word, all, { what, less, onclick } = {}) =
         h('div', spoken(lang), heading(lang, entry, what ?? relation(lang, word, all[0])),
             meanings.map((m, i) => h('p.meaning', aside(lang), meanings.length > 1 ? h('span.no', i + 1) : null, h('span', entry.e ? { lang: entry.e } : {}, labels(m.l), m.t))),
             same.length ? h('p.meaning', h('span', same.join(', '))) : null, entry.s.length ? null : silent(lang)),
-        less ? null : h('small.source', { lang: 'en' }, dict.meta.other?.[entry.e]?.source ?? dict.meta.source, lang.explained ? ` · ${titleOf(lang.id ?? lang.code)}` : entry.e ? ` · explained in ${nameOf(entry.e)}` : null), iconEl('right', 'go'))
+        less ? null : h('small.source', { lang: 'en' }, (entry.v === 1 ? dict.meta.other?.en : dict.meta.other?.[entry.e])?.source ?? dict.meta.source, lang.explained ? ` · ${titleOf(lang.id ?? lang.code)}` : entry.e ? ` · explained in ${nameOf(entry.e)}` : null), iconEl('right', 'go'))
 }
 const line = (...kids) => h('p.says', ...kids)
 
@@ -114,6 +114,9 @@ export const furtherWays = (text, manage) => h('div.ways', outside(webSearch(tex
 /** The page a meaning is from. In a table of translations it is that of the other word: "Ufer" from "rivage". */
 const pageOf = (lang, { meta }, { w, b }) => outside(meta.site + 'wiki/' + encodeURIComponent((b ?? lang.page?.(w) ?? w).replaceAll(' ', '_')) + (!b && /\/\/en\./.test(meta.site) ? '#' + nameOf(lang.code) : ''), {}, meta.source)
 
+/** Where the meanings of a dictionary in another language are from. Arabic in German: its page there, the English one if they came through English, or both. */
+const sourcesOf = (lang, dict, entry) => [entry.v !== 1 && pageOf(lang, dict, entry), entry.v && pageOf(lang, { meta: dict.meta.other.en }, { w: entry.w })].filter(Boolean).map(a => [a, ', '])
+
 /** Everything the dictionary has about one entry. */
 const wholeEntry = (lang, dict, entry, what) => {
     const { words } = lang
@@ -127,7 +130,7 @@ const wholeEntry = (lang, dict, entry, what) => {
             list.map(w => { const [name, label] = [w].flat(); return label ? `${name} (${label})` : name }).join(', ')))) : null,
         entry.ph?.length ? section(words.phrases, entry.ph.map(p => { const [text, means] = [p].flat(); return h('p', h('span', text), means ? h('span.means', ' – ' + means) : null) })) : null,
         entry.o ? section(words.origin, h('p', entry.o)) : null,
-        h('p.source', { lang: 'en', dir: 'ltr' }, lang.into ? entry.s.length ? [pageOf(lang, dict, entry), ', '] : null : [entry.e && dict.meta.other?.[entry.e], !entry.a && dict.meta].filter(Boolean).map(m => [outside(m.site + 'wiki/' + encodeURIComponent((lang.page?.(entry.w) ?? entry.w).replaceAll(' ', '_')) + (m.part ? '#' + m.part : ''), {}, m.source), ', ']),
+        h('p.source', { lang: 'en', dir: 'ltr' }, lang.into ? entry.s.length ? sourcesOf(lang, dict, entry) : null : [entry.e && dict.meta.other?.[entry.e], !entry.a && dict.meta].filter(Boolean).map(m => [outside(m.site + 'wiki/' + encodeURIComponent((lang.page?.(entry.w) ?? entry.w).replaceAll(' ', '_')) + (m.part ? '#' + m.part : ''), {}, m.source), ', ']),
             outside(dict.meta.licenceUrl, {}, dict.meta.licence)))
 }
 

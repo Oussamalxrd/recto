@@ -47,7 +47,7 @@ test('a story has the word in every other language there is a dictionary for', (
     for (const [code, { explained }] of Object.entries(STORIES)) assert.deepEqual(Object.keys(explained ?? {}).sort(), Object.keys(list).filter(id => id.startsWith(code + '-')).sort(), code)
     const last = o => DEMOS.explain({ ownBar: true, ...o }).steps.at(-1).say
     assert.deepEqual([last({ language: 'de', phone: 'ar-MA' }), last({ language: 'de', phone: 'de-DE' }), last({ language: 'es', phone: 'es' }), last({ language: 'ar', phone: 'de' })],
-        ['Tap AR to read it in Arabic.', 'Tap EN to read it in English.', 'Tap EN to read it in English.', 'Tap FR to read it in French.'])
+        ['Tap AR to read it in Arabic.', 'Tap EN to read it in English.', 'Tap EN to read it in English.', 'Tap DE to read it in German.'])
 })
 
 test('a row of What’s New shows only a demonstration that exists', () => {

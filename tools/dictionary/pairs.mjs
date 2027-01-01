@@ -7,14 +7,15 @@
 // The meanings come, in this order,
 //   1. from the Wiktionary written in the other language, if it has a page for the word: "Ufer" in the French one
 //   2. from the tables of translations there, read backwards: under "rivage" stands the German "Ufer"
-// For Arabic there is no such edition that is large enough. There the tables of the English one are read: for an English word as they
-// are, for a German or French one through the English meaning both are translations of.
+// Explained in Arabic: there is no such edition that is large enough. There the tables of the English one are read: for an English word as
+// they are, for a German or French one through the English meaning both are translations of.
+// Arabic itself in German or French: those editions have few pages of it, which stay and go first, and the rest goes through English (through.mjs).
 //
 //   entry: as in source.mjs, without examples of its own, synonyms and origin, and
-//          b the word whose page it is from, if that isn't the word itself; h how much its own dictionary says (German, for compounds);
+//          v 1 the meanings came through English, 2 some of them did (Arabic); b the word whose page it is from, if that isn't the word itself; h how much its own dictionary says (German, for compounds);
 //          fe 1 a woman, to 1 a verb whose form isn't known (Arabic); s may be empty there, where a reading that is left out would make a wrong one the first
 import fs from 'node:fs'; import path from 'node:path'
-import { everything, write } from './file.mjs'; import { slice, slices } from './slices.mjs'; import { reader, tidy, shorten } from './source.mjs'; import { link } from './link.mjs'
+import { everything, write } from './file.mjs'; import { slice, slices } from './slices.mjs'; import { reader, tidy, shorten } from './source.mjs'; import { link } from './link.mjs'; import { bridge } from './through.mjs'; import { little } from './little.mjs'
 import { unlink } from '../../web/js/dictionary/lookup.js'
 import { fold as foldArabic, shapeOf, page } from '../../web/js/dictionary/arabic.js'
 import { languages } from './languages.mjs'
@@ -24,11 +25,11 @@ const MOST = { text: 200, senses: 12, examples: 3, example: 130, words: 5 }
 /* ------------------------------------------ what kind of word ------------------------------------------ */
 
 /** Wiktextract's names of the kinds: v a n, m for names, and the little ones apart. */
-const RAW = { verb: 'v', adj: 'a', noun: 'n', name: 'm', abbrev: 'n', adv: 'adv', conj: 'conj', prep: 'prep', postp: 'prep', pron: 'pron', det: 'det', article: 'det', particle: 'part', intj: 'intj', num: 'num', contraction: 'prep' }
+export const RAW = { verb: 'v', adj: 'a', noun: 'n', name: 'm', abbrev: 'n', adv: 'adv', conj: 'conj', prep: 'prep', postp: 'prep', pron: 'pron', det: 'det', article: 'det', particle: 'part', intj: 'intj', num: 'num', contraction: 'prep' }
 const OWN = [[/^(?:Substantiv|Nom|noun|Locution nominale)/, 'n'], [/Adverb|adverb/, 'adv'], [/possessi/i, 'det'], [/[Kk]onjunktion|Subjunktion|conjoncti|conjunction/i, 'conj'], [/position|Kontraktion|prépositive|contraction/i, 'prep'], [/article|artikel|determiner|déterminant/i, 'det'], [/pronom|pronoun/i, 'pron'], [/partik|particul|particle/i, 'part'], [/interje|Grußformel|Onomato/i, 'intj'], [/numera|numér|zahl/i, 'num'], [/Abkürzung/, 'n']]
-const kindOf = e => e.n ? 'm' : e.k ?? OWN.find(([test]) => test.test(e.p))?.[1] ?? 'x'
+export const kindOf = e => e.n ? 'm' : e.k ?? OWN.find(([test]) => test.test(e.p))?.[1] ?? 'x'
 /** How well two kinds go together: a name is a noun, and what is an adverb here is a particle or an adjective there. */
-const near = (a, b) => a === b ? 10 : a === 'v' || b === 'v' ? a === 'x' || b === 'x' ? 2 : 0 : 'nm'.includes(a) && 'nm'.includes(b) ? 3 : 'nm'.includes(a) || 'nm'.includes(b) ? a === 'x' || b === 'x' || a === 'num' || b === 'num' ? 2 : 0 : 4
+export const near = (a, b) => a === b ? 10 : a === 'v' || b === 'v' ? a === 'x' || b === 'x' ? 2 : 0 : 'nm'.includes(a) && 'nm'.includes(b) ? 3 : 'nm'.includes(a) || 'nm'.includes(b) ? a === 'x' || b === 'x' || a === 'num' || b === 'num' ? 2 : 0 : 4
 /** What a word only the other edition has is called in its own language. */
 const TITLES = {
     de: { v: 'Verb', a: 'Adjektiv', n: 'Substantiv', m: 'Eigenname', adv: 'Adverb', conj: 'Konjunktion', prep: 'Präposition', pron: 'Pronomen', det: 'Artikel', part: 'Partikel', intj: 'Interjektion', num: 'Numerale', x: 'Wortverbindung' },
@@ -46,7 +47,7 @@ const FORM = {
     de: /^(?:(?:\d\. |Plural|Singular|Genitiv|Dativ|Akkusativ|Nominativ|Präteritum|Partizip|Komparativ|Superlativ|Gerundium|Imperativ|Infinitiv|past|simple|present)[^.]* (?:des|der|von|vom|zu|of) |(?:Dekliniert|Konjugiert|Flektiert)e Form)/i,
 }
 const NAMES = /^(?:(?:an?|the|ein|une?) )?(?:\p{Ll}+ )?(?:surname|Nachname|deutscher Nachname|Nom de famille|Familienname|Patronyme)\b/iu
-const EMPTY = /^\S+ \+ \S+$|^(?:Used (?:other than|only)|Ne s’emploie que|Sens (?:manquant|à préciser)|Définition (?:manquante|à compléter)|à préciser|\(?Deprecated|This term needs|The meaning of this term)|ou à compléter|^(?:Nom (?:d[’']action|verbal)|Participe (?:actif|passif))\b|[Mm]anquante ou incomplète/
+const EMPTY = /^\S+ \+ \S+$|^(?:Used (?:other than|only)|Ne s’emploie que|Sens (?:manquant|à préciser)|Définition (?:manquante|à compléter)|à préciser|\(?Deprecated|This term needs|The meaning of this term)|ou à compléter|^Vorlage:|^(?:Nom (?:d[’']action|verbal)|Participe (?:actif|passif))\b|[Mm]anquante ou incomplète/
 // "Nom verbal : le fait de أَذِنَ ('aVina)": no meaning, and the letters in brackets are a way to type Arabic
 const bare = s => s.replace(/^(?:\s*(?:→|[:;,.])\s*)+/, '').replace(/\s*\((?:voir|cf)[^)]*\)/g, '').replace(/(?<=[\u0621-\u0652])\s*\([^)]*\)/g, '').trim()
 // the French Wiktionary writes an Arabic example a second time in those letters: "مِنْ عَالٍ ' ' (min 3âlĩ)". One that has others left is no example
@@ -69,7 +70,7 @@ const meanings = (raw, edition, read) => {
 }
 
 /** word -> [{ kind, gender, s, no }], from the pages an edition has of this language. */
-async function pages(folder, code, into) {
+export async function pages(folder, code, into) {
     const edition = languages[into], read = reader(edition), out = new Map, based = new Map; let n = 0
     for await (const raw of slice(folder, into, code)) {
         if (['character', 'symbol', 'suffix', 'prefix', 'affix', 'infix', 'interfix', 'circumfix', 'punct', 'root', 'romanization', 'combining_form'].includes(raw.pos)) continue
@@ -163,6 +164,9 @@ async function throughEnglish(folder, code) {
 
 /* ------------------------------------------------ one pair ------------------------------------------------ */
 
+// FreeDict is under the GPL, version 2 or later, and CC BY-SA 4.0 may be taken into version 3 of it, and only into that one. So what is made out of both is under GPL 3
+const CROSSED = { licence: 'GPL 3.0', licenceUrl: 'https://www.gnu.org/licenses/gpl-3.0.html', other: { en: { source: 'Wiktionary', site: 'https://en.wiktionary.org/', part: 'Arabic' } } }
+
 const source = into => into === 'ar' ? languages.en : languages[into]
 
 export async function buildPair(folder, id, { deflate, block } = {}) {
@@ -172,8 +176,8 @@ export async function buildPair(folder, id, { deflate, block } = {}) {
     const parts = { folder, code, into, lang, own }
     const { words, forms, relations, count } = code === 'ar' ? await fromArabic(parts) : await fromLatin(parts)
     const date = fs.statSync(path.join(folder, 'source', 'slices', `${edition.edition}-tables.jsonl.gz`)).mtime.toISOString().slice(0, 10)
-    const meta = { format: 1, ...own.meta.ranked && { ranked: 1 }, lang: code, into, name: lang.name, source: edition.source, site: edition.site, licence: edition.licence, licenceUrl: edition.licenceUrl, date,
-        changes: 'Shortened and rearranged for Recto; extracted with wiktextract, kaikki.org', count, relations }
+    const meta = { format: 1, ...own.meta.ranked && { ranked: 1 }, lang: code, into, name: lang.name, source: edition.source, site: edition.site, licence: edition.licence, licenceUrl: edition.licenceUrl, ...code === 'ar' && CROSSED, date,
+        changes: 'Shortened and rearranged for Recto; extracted with wiktextract, kaikki.org' + (code === 'ar' ? '; partly put together through English, with the help of FreeDict Arabic-English 0.6.3 by Arabeyes.org (GPL 2.0 or later). What is from Wiktionary is under CC BY-SA 4.0' : ''), count, relations }
     return { ...await write({ meta, words, forms, deflate, block }), count }
 }
 
@@ -263,34 +267,57 @@ async function fromLatin({ folder, code, into, lang, own }) {
 
 /** Arabic keeps all its entries and their places, for a form says by its number which one it belongs to. */
 async function fromArabic({ folder, into, own }) {
-    const { pages: theirs } = await pages(folder, 'ar', into), tables = await backwards(folder, 'ar', into, foldArabic), by = new Map, count = { own: 0, table: 0 }
+    const { pages: theirs } = await pages(folder, 'ar', into), tables = await backwards(folder, 'ar', into, foldArabic), by = new Map, count = { own: 0, table: 0, through: 0, free: 0 }
     for (const [word, list] of theirs) { const k = foldArabic(word), l = by.get(k); if (l) l.push(...list); else by.set(k, [...list]) }
     const same = new Map; own.words.forEach(([key, text]) => { const e = JSON.parse(text), o = { key, e, kind: kindOf(e), shape: shapeOf(e.w), got: [] }, l = same.get(key); if (l) l.push(o); else same.set(key, [o]) })
+    const cross = await bridge({ folder, into, near, RAW, back: (await pages(folder, into, 'en')).pages })
     const words = []; let no = 0
     for (const [key, there] of same) {
+        const from = tables.get(key), alike = (a, b) => near(a.kind, b.kind) >= 10
+        for (const o of there) {
+            // what the other edition itself has for this word, read backwards out of its tables
+            o.table = [...from ?? []].map(([k, all]) => [near(k, o.kind), new Map([...all].filter(([, x]) => { const t = shapeOf(x.at); return t.key === key && agree(t, o.shape) && (there.length === 1 || t.signs.some(c => c !== '.') || o === there.find(z => near(k, z.kind) >= 3)) }))]).filter(([n, all]) => n >= 3 && all.size).sort((a, b) => b[0] - a[0])[0]?.[1]
+            o.x = cross({ key, shape: o.shape, kind: /^num/.test(o.e.p) ? 'num' : o.kind, e: o.e, direct: new Set([...o.table?.keys() ?? []].map(w => w.toLowerCase())), alone: there.filter(z => alike(z, o)).length === 1 })
+        }
         for (const y of bySize(by.get(key))) {
             const signs = vowels(y.raw, key); let best = null, most = 2.5
             for (const o of there) {
                 let n = near(o.kind, y.kind); if (!n) continue
                 if (signs.length) n += signs.some(s => agree(s, o.shape)) ? 5 : -12
                 n -= o.got.length * .2
+                n += .5 * Math.min(4, Math.max(y.s.filter(m => o.x.s.some(x => says(m.t, x))).length, cross.tells(y.s, o.e))) // of two words that are written alike the one that means the same
                 if (n > most) { most = n; best = o }
             }
             best?.got.push(y)
         }
-        const from = tables.get(key)
         for (const o of there) {
-            let s = together(o.got), b = o.got.find(y => y.raw.word !== page(o.e.w))?.raw.word // the French edition writes the vowel signs in the titles of its pages, too
-            if (s.length) count.own++
-            else {
-                const all = [...from ?? []].map(([k, all]) => [near(k, o.kind), new Map([...all].filter(([, x]) => { const t = shapeOf(x.at); return t.key === key && agree(t, o.shape) && (there.length === 1 || t.signs.some(c => c !== '.') || o === there.find(z => near(k, z.kind) >= 3)) }))]).filter(([n, all]) => n >= 3 && all.size).sort((a, b) => b[0] - a[0])[0]
-                if (all) { ({ s, b } = fromTable(all[1])); count.table++ }
-            }
+            let s = together(o.got), b = o.got.find(y => y.raw.word !== page(o.e.w))?.raw.word, v // the French edition writes the vowel signs in the titles of its pages, too
+            const few = little(into, o.e)
+            if (few) { s = few; v = 1; count.through++ }
+            else if (s.length) { const all = 'nmav'.includes(o.kind) ? withEnglish(s, o.x.s) : { s }; /* a page knows a preposition better */ count.own++; if (all.more) v = 2; s = all.s }
+            else if (o.x.s.length) {
+                const own = o.table && there.filter(z => alike(z, o)).length === 1 && fromTable(o.table), fresh = own && !o.x.s.some(x => says(own.s[0].t, x)) ? own.s : [], all = o.x.s[0].no ? [...fresh, ...o.x.s] : [...o.x.s, ...fresh]
+                s = all.map(({ t }) => ({ t })); v = 1; count[o.x.free ? 'free' : 'through']++ }
+            else if (o.table && there.filter(z => alike(z, o)).length === 1) { ({ s, b } = fromTable(o.table)); count.table++ }
             const { w, p, n, k, i, g, r, q, f } = o.e
-            words.push([key, JSON.stringify({ w, p, ...k && { k }, ...n && { n }, ...i && { i }, ...g ? { g } : k === 'v' && /^(?:\([^)]*\) )?to /.test(o.e.s[0].t) && { to: 1 }, ...r && { r }, ...f && { f }, s: s.slice(0, MOST.senses), q, ...b && { b }, ...q < 6 && /^female/.test(o.e.s[0].t) && { fe: 1 } }), -no++])
+            words.push([key, JSON.stringify({ w, p, ...k && { k }, ...n && { n }, ...i && { i }, ...g ? { g } : k === 'v' && /^(?:\([^)]*\) )?to /.test(o.e.s[0].t) && { to: 1 }, ...r && { r }, ...f && { f }, s: s.slice(0, MOST.senses + 4), q, ...b && { b }, ...v && { v }, ...q < 6 && /^female/.test(o.e.s[0].t) && { fe: 1 } }), -no++])
         }
     }
-    return { words, forms: own.forms.map(([k, v], i) => [k, v, -i]), relations: own.meta.relations, count: { entries: words.length, words: same.size, forms: own.meta.count.forms, 'with a page': count.own, 'out of tables': count.table, 'without a meaning': words.length - count.own - count.table } }
+    return { words, forms: own.forms.map(([k, v], i) => [k, v, -i]), relations: own.meta.relations, count: { entries: words.length, words: same.size, forms: own.meta.count.forms, 'with a page': count.own, through: count.through, freedict: count.free, 'out of tables': count.table, 'without a meaning': words.length - count.own - count.table - count.through - count.free } }
+}
+const stem = w => { const t = w.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''); return t.length > 6 ? t.slice(0, Math.max(5, t.length - 3)) : t }
+/** Does a meaning of a page say what was found through English, with one of its words? */
+const says = (t, x) => { const all = (t.match(/\p{L}+/gu) ?? []).map(stem); return x.k.some(k => { const w = k.replace(/^(?:sich |se |s')/, '').split(' ').map(stem); return w.every(a => all.includes(a)) }) }
+/** The French pages are out of a dictionary of 1860, and "to appoint" begins there with "to pierce". All of a page stays; but what English says as well
+ *  goes first, and what it doesn't have, such as the spring that is called عين, comes after that. */
+function withEnglish(s, found) {
+    const more = found.filter(x => x.n >= 3 && !s.some(m => says(m.t, x))).slice(0, 4), rank = new Map(more.map(x => [{ t: x.t }, x.no]))
+    const yes = s.filter(m => !/:$/.test(m.t)).filter(m => { const x = found.find(x => says(m.t, x)); if (x) rank.set(m, x.no - .5); return x })
+    if (!yes.length && !more.length) return { s }
+    const top = s.find(m => !/:$/.test(m.t)); if (![...rank.values()].some(n => n <= 0)) rank.set(top, .1) // nothing was found for the first meaning, so what the page begins with is the first: "Hand" is not in "an appendage of a body"
+    const rest = s.filter(m => !rank.has(m) && !(yes.length && /:$/.test(m.t))) // "Trou:" heads those below it, which may stand elsewhere now
+    const first = [...rank].sort((a, b) => a[1] - b[1]).map(([m]) => m) // in the order the English entry has them
+    return { s: [...first, ...rest].slice(0, MOST.senses + more.length), more: more.length > 0 }
 }
 /** The ways a page writes its word with vowel signs. */
 const vowels = ({ word, forms, raw_tags, head }, key) => [word, ...(forms ?? []).filter(f => !f.tags?.length || f.tags.includes('canonical')).map(f => f.form), ...raw_tags ?? [], ...head?.match(/[\u0621-\u0652\u0670\u0671]+/g) ?? []].map(w => shapeOf(w ?? '')).filter(s => s.key === key && s.signs.some(c => c !== '.'))

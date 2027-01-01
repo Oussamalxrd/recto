@@ -100,7 +100,10 @@ const FORMS = [
     [/\bof\b/, 'of', 'de', 'von', 'من'], [/\bet\b|\bund\b|\band\b/, 'and', 'et', 'und', 'و'],
 ]
 // what an Arabic book writes together with a word
-const JOINED = { and: 'et', then: 'alors', 'with, by, in': 'avec, par, dans', 'to, for': 'à, pour', like: 'comme', will: '(futur)', '?': '?', the: 'le, la', my: 'mon', me: 'me', your: 'ton', you: 'te', 'you (two)': 'vous deux', his: 'son', him: 'le', her: 'son (à elle)', their: 'leur', them: 'les', 'them (two)': 'les deux', our: 'notre', us: 'nous' }
+const JOINED = {
+    fr: { and: 'et', then: 'alors', 'with, by, in': 'avec, par, dans', 'to, for': 'à, pour', like: 'comme', will: '(futur)', '?': '?', the: 'le, la', my: 'mon', me: 'me', your: 'ton', you: 'te', 'you (two)': 'vous deux', his: 'son', him: 'le', her: 'son (à elle)', their: 'leur', them: 'les', 'them (two)': 'les deux', our: 'notre', us: 'nous' },
+    de: { and: 'und', then: 'dann', 'with, by, in': 'mit, durch, in', 'to, for': 'zu, für', like: 'wie', will: '(Futur)', '?': '?', the: 'der, die, das', my: 'mein', me: 'mich', your: 'dein', you: 'dich', 'you (two)': 'euch beide', his: 'sein', him: 'ihn', her: 'ihr, sie', their: 'ihr', them: 'sie', 'them (two)': 'sie beide', our: 'unser', us: 'uns' },
+}
 
 // How a word belongs to its base word, in Arabic. There it is one phrase in an order of its own, so it can't be put together out of single
 // terms: "Dativ Plural" is جمع %، حالة الجر. % is the base word. Only what is surely right stands here; for everything else there is an arrow.
@@ -128,7 +131,7 @@ const COLUMN = { en: 1, fr: 2, de: 3, ar: 4 }
 /** "Substantiv" in English: noun. */
 export const kindIn = (into, p) => KINDS.find(([test]) => test.test(p))?.[COLUMN[into]] || p
 /** "der", "masculin", "form II", "f." */
-export const genderIn = (into, g) => into === 'fr' ? g.replace(/^form (?=[IVX])/, 'forme ').replace(' or ', ' ou ') : /^(?:mascul|fémin)/.test(g) ? formIn(into, g) : g
+export const genderIn = (into, g) => into === 'fr' ? g.replace(/^form (?=[IVX])/, 'forme ').replace(' or ', ' ou ') : into === 'de' && /^form (?=[IVX])| or /.test(g) ? g.replace(/^form (?=[IVX])/, 'Stamm ').replace(' or ', ' oder ') : /^(?:mascul|fémin)/.test(g) ? formIn(into, g) : g
 /** "Genitiv Singular" in English: genitive singular. The sentence marks between them stay. */
 export const formIn = (into, said) => {
     let rest = said.trim(), out = ''
@@ -142,7 +145,7 @@ export const formIn = (into, said) => {
     }
     return into === 'ar' ? out.replaceAll(',', '،') : out
 }
-export const joinedIn = (into, means) => into === 'fr' ? JOINED[means] ?? means : means
+export const joinedIn = (into, means) => JOINED[into]?.[means] ?? means
 /** "Dativ Plural" in Arabic, round the base word: ['جمع ', '، حالة الجر']. Null if there is no sure way to say it. */
 export const aroundIn = (into, said) => {
     const [test, how] = into === 'ar' && ARABIC.find(([test]) => test.test(said)) || []

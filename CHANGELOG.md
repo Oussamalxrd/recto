@@ -2,6 +2,14 @@
 
 The section of a version becomes its release notes, which the app shows with the update. Its first line, if it has 30 characters or fewer, also stands on the card on Home.
 
+## 1.6.1
+
+Better Arabic in Look Up
+
+- Arabic can be explained in German now, as in English and French. It is a download of its own, 4 MB, under Settings, Dictionaries.
+- Arabic in French is new and no longer Beta: nearly every word on a page has a meaning now. If you have it already, Dictionaries offers the update.
+- The most common meaning comes first, and the many forms of Arabic words are found in both, with their prefixes and endings.
+
 ## 1.6
 
 Look Up in another language

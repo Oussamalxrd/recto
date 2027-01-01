@@ -62,7 +62,7 @@ export const dictionaryRow = (code, { dark, offer = false } = {}) => {
 export const cardOf = ([own, ...others]) => h('div.card', own, others.length ? h('h4', 'Explain in') : null, others)
 export const dictionariesPage = ({ dark } = {}) => {
     shelf.look() // another window may have fetched or deleted one
-    return h('div.pad.dictionaries', shelf.codes.map(code => cardOf(shelf.allOf(code).map(id => dictionaryRow(id, { dark })))), h('p.quiet', 'If a language has more than one, Look Up shows a switch and remembers your last choice. Beta means that many words have no meaning yet.'), h('p.quiet', 'Once a dictionary is here, Look Up works without the internet. Dictionaries aren’t synced and aren’t part of a backup.'))
+    return h('div.pad.dictionaries', shelf.codes.map(code => cardOf(shelf.allOf(code).map(id => dictionaryRow(id, { dark })))), h('p.quiet', 'If a language has more than one, Look Up shows a switch and remembers your last choice.' + (shelf.codes.some(code => shelf.allOf(code).some(id => shelf.of(id).beta)) ? ' Beta means that many words have no meaning yet.' : '')), h('p.quiet', 'Once a dictionary is here, Look Up works without the internet. Dictionaries aren’t synced and aren’t part of a backup.'))
 }
 
 /** The same page over a book; going back leads to the book again. */

@@ -12,7 +12,7 @@ import { find } from '../web/js/dictionary/find.js'
 import { list } from '../web/js/dictionary/list.js'
 import { Shelf } from '../web/js/dictionary/shelf.js'
 import { languages, languageFor, partsOfId, titleOf } from '../web/js/dictionary/languages.js'
-import { formIn, kindIn, aroundIn } from '../web/js/dictionary/terms.js'
+import { formIn, kindIn, aroundIn, joinedIn, genderIn } from '../web/js/dictionary/terms.js'
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'recto-pairs-')), deflate = b => zlib.deflateRawSync(b)
 after(() => fs.rmSync(folder, { recursive: true, force: true }))
@@ -83,6 +83,14 @@ test('the grammar is in the language of the meaning, and what nobody knows stays
     for (const [id, said, means] of all) assert.equal(formIn(partsOfId(id).into, said), means)
     for (const [into, p, means] of [['en', 'Substantiv', 'noun'], ['fr', 'adverb', 'adverbe'], ['de', 'Nom commun', 'Substantiv'], ['ar', 'Verbe', 'فعل'], ['en', 'Pronominaladverb', 'pronominal adverb'], ['en', 'Zahlzeichen', 'Zahlzeichen']]) assert.equal(kindIn(into, p), means)
 })
+test('the little words an Arabic book writes onto another one are said in German and French, none is left in English', () => {
+    const source = fs.readFileSync(new URL('../web/js/dictionary/arabic.js', import.meta.url), 'utf8')
+    const said = new Set(['BEFORE', 'BEHIND'].flatMap(name => [...new RegExp(`const ${name} = \\{(.*)\\}`).exec(source)[1].matchAll(/'([^']*)'/g)].map(m => m[1])).filter(w => w && w !== '?'))
+    assert.ok(said.size > 18)
+    for (const into of ['de', 'fr']) for (const w of said) assert.ok(w === 'me' || joinedIn(into, w) !== w, `${into}: ${w}`)
+    assert.deepEqual([joinedIn('de', 'their'), joinedIn('fr', 'their'), joinedIn('ar', 'their')], ['ihr', 'leur', 'their'])
+    assert.deepEqual([genderIn('de', 'form II'), genderIn('fr', 'form II'), genderIn('de', 'm. or f.'), genderIn('de', 'masculin')], ['Stamm II', 'forme II', 'm. oder f.', 'Maskulinum'])
+})
 test('only what there is a dictionary for is one: two different languages, and Arabic in English is the own one', () => {
     for (const id of Object.keys(list)) assert.ok(languageFor(id), id)
     for (const id of ['de-de', 'ar-en', 'de-xx', 'xx-en', 'de-en-fr', 'es-', '', undefined, 'constructor']) assert.equal(languageFor(id), undefined, String(id))
@@ -94,10 +102,10 @@ test('the shelf keeps them apart: a language is listed once, its own dictionary 
     const shelf = new Shelf({ have: async () => new Map(here), remove: async id => { here.delete(id) }, reader: async () => inMemory(made['de-ar'].bytes) }, list)
     await shelf.look()
     assert.deepEqual(shelf.codes, ['en', 'ar', 'fr', 'de', 'es'])
-    assert.deepEqual([shelf.allOf('de'), shelf.allOf('ar'), shelf.allOf('es')], [['de', 'de-en', 'de-ar', 'de-fr'], ['ar', 'ar-fr'], ['es']])
+    assert.deepEqual([shelf.allOf('de'), shelf.allOf('ar'), shelf.allOf('es')], [['de', 'de-en', 'de-ar', 'de-fr'], ['ar', 'ar-fr', 'ar-de'], ['es']])
     assert.deepEqual(shelf.hereOf('de'), ['de-ar'])
     assert.equal((await shelf.dictionary('de-ar')).meta.into, 'ar')
-    assert.deepEqual([shelf.of('ar-fr').beta, shelf.of('de-en').beta], [true, undefined])
+    assert.deepEqual([shelf.of('ar-fr').beta, new Shelf({}, { ar: {}, 'ar-fr': { version: 1, size: 1, beta: true } }).of('ar-fr').beta], [undefined, true])
     await shelf.remove('de-ar')
     assert.equal(await shelf.dictionary('de-ar'), null)
 })

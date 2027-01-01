@@ -10,6 +10,7 @@
 // The source is downloaded by hand to recto-dictionaries/source: https://kaikki.org/dictionary/rawdata.html, "de-extract.jsonl.gz",
 // "fr-extract.jsonl.gz", "es-extract.jsonl.gz", and for English and Arabic "raw-wiktextract-data.jsonl.gz" (3 GB), kept as "en-extract.jsonl.gz",
 // with curl -R, which keeps its date: that one goes into the dictionary.
+// For ar-de and ar-fr also FreeDict Arabic-English, unpacked to source/freedict/ara-eng: https://download.freedict.org/dictionaries/ara-eng/
 // It is read packed, line by line. Nothing of this goes into the project folder or into Git: the texts are Wiktionary's, under
 // CC BY-SA 4.0 and not under Recto's licence. What the licence asks for stands in the head of the file (meta).
 // dictionary/file.mjs writes the file, source.mjs is what is taken from an entry, languages.mjs what differs, link.mjs form to base word.

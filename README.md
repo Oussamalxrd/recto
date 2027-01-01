@@ -198,4 +198,4 @@ Copyright © 2026 Oussamalxrd. Recto is free software under the [GNU Affero Gene
 
 The name “Recto” and its two icons stay reserved: unchanged copies may carry them, a changed version needs its own. As an additional permission under section 7 of the licence, Recto may be combined with Google's sign-in libraries and passed on like that.
 
-Code, icons, fonts, the starter book and the small covers by others keep their own licences, and so do the dictionaries, which are made from [Wiktionary](https://www.wiktionary.org) (CC BY-SA 4.0) and downloaded separately: `web/licenses.txt`, also under Account > About > Acknowledgements.
+Code, icons, fonts, the starter book and the small covers by others keep their own licences, and so do the dictionaries, which are made from [Wiktionary](https://www.wiktionary.org) (CC BY-SA 4.0; Arabic in German and French also from [FreeDict](https://freedict.org), GPL 3.0) and downloaded separately: `web/licenses.txt`, also under Account > About > Acknowledgements.

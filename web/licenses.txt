@@ -878,6 +878,12 @@ They are licensed under the Creative Commons Attribution-ShareAlike 4.0 Internat
 (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/) and remain under it, not under
 the licence of Recto. They were shortened and rearranged for Recto. Each entry in Look Up links
 to its page, where its authors are listed under History.
+Arabic explained in German or French is put together from the German or French edition and, through
+English, from the English one, with the help of the Arabic-English dictionary of FreeDict 0.6.3
+(https://freedict.org), which is the Arabic Wordlist by Arabeyes.org, under the GNU General Public
+License, version 2 or any later version. These two dictionaries are therefore under the GNU General
+Public License, version 3 (https://www.gnu.org/licenses/gpl-3.0.html), which CC BY-SA 4.0 allows.
+They come without any warranty. What they are made with is part of Recto's source code, in tools/.
 Taken out of Wiktionary with wiktextract by Tatu Ylonen (https://github.com/tatuylonen/wiktextract),
 by way of https://kaikki.org.
 Recto is not affiliated with Wiktionary or the Wikimedia Foundation.
