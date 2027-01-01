@@ -6,7 +6,7 @@ import * as english from './english.js'
 import * as french from './french.js'
 import * as spanish from './spanish.js'
 import * as arabic from './arabic.js'
-import { kindIn, genderIn, formIn, joinedIn } from './terms.js'
+import { kindIn, genderIn, formIn, joinedIn, aroundIn } from './terms.js'
 
 const strip = s => s.replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, '').normalize('NFC')
 const capital = s => s[0] !== s[0]?.toLowerCase()
@@ -120,7 +120,7 @@ const pair = id => {
     if (!lang || more !== undefined || !INTO.includes(into) || into === code || into === lang.explained) return undefined
     const brief = said => formIn(into, lang.brief(said))
     return { ...lang, id, into, explained: into, words: WORDS[into], ofWord: undefined, onlyGrammar: () => false, brief,
-        kind: p => kindIn(into, p), gender: g => genderIn(into, g), form: said => formIn(into, said), joined: means => joinedIn(into, means) }
+        kind: p => kindIn(into, p), gender: g => genderIn(into, g), form: said => formIn(into, said), joined: means => joinedIn(into, means), around: into === 'ar' ? said => aroundIn(into, lang.brief(said)) : undefined }
 }
 /** The language of a dictionary, by what that is called: "de", or "de-en". Undefined for one this Recto doesn't know. */
 export const languageFor = id => {

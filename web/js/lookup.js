@@ -30,12 +30,20 @@ const short = (lang, entry) => {
 }
 
 const labels = l => l?.length ? h('i.mood', l.join(', ') + ': ') : null
-const kindOf = (lang, e) => [lang.kind?.(e.p) ?? e.p, e.g && (lang.gender?.(e.g) ?? e.g)].filter(Boolean).join(lang.explained === 'ar' ? '، ' : ', ')
+/** Arabic words in a line that runs from left to right: together they are read from right to left, and only they. */
+const arabic = (...kids) => h('bdi.grammar-ar', { lang: 'ar', dir: 'rtl' }, ...kids)
+const kindOf = (lang, e) => {
+    const all = [lang.kind?.(e.p) ?? e.p, e.g && (lang.gender?.(e.g) ?? e.g)].filter(Boolean)
+    if (lang.explained !== 'ar') return all.join(', ')
+    const [theirs, ours] = [x => !/[ء-ي]/.test(x), x => /[ء-ي]/.test(x)].map(f => all.filter(f)) // "اسم, der"
+    return [ours.length ? arabic(ours.join('، ')) : null, ours.length && theirs.length ? ', ' : null, theirs.join(', ')]
+}
 
 /** Words of the language that is explained, where the entry itself is in another: Arabic, from right to left, in an English one. */
 const theirs = (lang, ...kids) => lang.explained ? h('bdi', { lang: lang.code, dir: lang.dir ?? 'ltr' }, ...kids) : kids
-/** What the entry is written in, for the element round it. */
-const spoken = lang => ({ lang: lang.explained ?? lang.code, dir: (lang.explained ?? lang.code) === 'ar' ? 'rtl' : 'ltr' })
+/** What the entry is written in, for the element round it. The word, how it is said and its grammar always run from left to right; in Arabic only the meanings don't. */
+const spoken = lang => ({ lang: lang.explained ?? lang.code, dir: 'ltr' })
+const aside = lang => lang.explained === 'ar' ? { dir: 'rtl' } : {}
 /** The word is known, but nobody has explained it in this language yet. Recto says so itself, and shows no other word instead. */
 const silent = lang => h('p.meaning.none', { lang: 'en', dir: 'ltr' }, `Wiktionary has no ${nameOf(lang.into)} meaning for it yet.`)
 
@@ -58,6 +66,10 @@ const together = (lang, { entry, relation: said, parts = [], itself }, whole) =>
 const relation = (lang, word, x, whole) => {
     if (lang.readings) return together(lang, x, whole)
     if (x.relation === undefined) return null
+    if (lang.around) { // "Träumen: جمع Traum، حالة الجر", or "schönen ← schön"
+        const [before, after] = lang.around(x.relation) ?? [], base = theirs(lang, x.entry.w)
+        return before === undefined ? [theirs(lang, word), ' ← ', base] : [theirs(lang, word), ': ', arabic(before, base, after)]
+    }
     const said = whole ? lang.form?.(x.relation) ?? x.relation : lang.brief(x.relation)
     if (lang.into) return [theirs(lang, word), `: ${said ? `${said} ${lang.words.of}` : lang.words.formOf} `, theirs(lang, x.entry.w)]
     const of = lang.ofWord?.(x.entry.w) ?? `${lang.words.of} ${x.entry.w}`
@@ -70,7 +82,7 @@ export const entryCard = (lang, dict, word, all, { what, less, onclick } = {}) =
     if (less) meanings.splice(1)
     return h('button.entry-card', { type: 'button', onclick },
         h('div', spoken(lang), heading(lang, entry, what ?? relation(lang, word, all[0])),
-            meanings.map((m, i) => h('p.meaning', meanings.length > 1 ? h('span.no', i + 1) : null, h('span', entry.e ? { lang: entry.e } : {}, labels(m.l), m.t))),
+            meanings.map((m, i) => h('p.meaning', aside(lang), meanings.length > 1 ? h('span.no', i + 1) : null, h('span', entry.e ? { lang: entry.e } : {}, labels(m.l), m.t))),
             same.length ? h('p.meaning', h('span', same.join(', '))) : null, entry.s.length ? null : silent(lang)),
         less ? null : h('small.source', { lang: 'en' }, dict.meta.other?.[entry.e]?.source ?? dict.meta.source, lang.explained ? ` · ${titleOf(lang.id ?? lang.code)}` : entry.e ? ` · explained in ${nameOf(entry.e)}` : null), iconEl('right', 'go'))
 }
@@ -109,8 +121,8 @@ const wholeEntry = (lang, dict, entry, what) => {
     const example = x => lang.explained ? h('p.example.both', theirs(lang, x[0]), h('small', x[1])) : quoted(x)
     const quoted = x => { const [text, from] = [x].flat(); return h('p.example', text, from ? h('small', entry.e ? { lang: entry.e } : {}, from) : null) }
     return h('article.entry', heading(lang, entry, what, entry.y && entry.y !== entry.w ? entry.y : null),
-        entry.f?.length ? h('p.forms', entry.f.map(([name, form]) => h('span', h('i', (lang.form?.(name) ?? name) + ' '), theirs(lang, form)))) : null,
-        entry.s.length ? h('ol', entry.s.map((m, i) => h('li', h('span.no', m.n ?? i + 1), h('div', h('p', entry.e ? { lang: entry.e } : {}, labels(m.l), m.t), (m.x ?? []).map(example))))) : silent(lang),
+        entry.f?.length ? h('p.forms', entry.f.map(([name, form]) => h('span', lang.around ? h('i', arabic(lang.form(name)), ' ') : h('i', (lang.form?.(name) ?? name) + ' '), theirs(lang, form)))) : null,
+        entry.s.length ? h('ol', aside(lang), entry.s.map((m, i) => h('li', h('span.no', m.n ?? i + 1), h('div', h('p', entry.e ? { lang: entry.e } : {}, labels(m.l), m.t), (m.x ?? []).map(example))))) : silent(lang),
         entry.sy?.length ? section(words.synonyms, lang.explained ? entry.sy.map(([, list]) => h('p', theirs(lang, list.join('، ')))) : entry.sy.map(([no, list]) => h('p', no ? h('span.no', no) : null,
             list.map(w => { const [name, label] = [w].flat(); return label ? `${name} (${label})` : name }).join(', ')))) : null,
         entry.ph?.length ? section(words.phrases, entry.ph.map(p => { const [text, means] = [p].flat(); return h('p', h('span', text), means ? h('span.means', ' – ' + means) : null) })) : null,

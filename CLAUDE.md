@@ -126,7 +126,7 @@ A newer Recto Test always goes over the old one: the same key, and a version cod
 - An entry without a meaning stays in (`s: []`), and the card says so. Left out, a wrong one would come first: "einen" became "to unite". `told()` in `lookup.js` puts one with a meaning before it only if it is surely the same word.
 - `h` is how much the own German dictionary says about a word: the weight of an entry, as its few meanings say nothing. `b` is the page a meaning is from, if it isn't the word's own.
 - The grammar is in the file as in the own dictionary, and put into the other language when it is shown (`terms.js`). What it doesn't know stays as it is.
-- Explained in Arabic the card runs from right to left, but what Recto says itself, and the source, from left to right.
+- Explained in Arabic only the meanings run from right to left. The word, its pronunciation and the grammar stay on the left, in the direction of the book (Oussama, 1 January 2027). How a word belongs to its base word is a phrase of its own there, never single terms in a row: `aroundIn()` in `terms.js` has those that are surely right ("Träumen: جمع Traum، حالة الجر"), everything else gets an arrow ("braunen ← braun").
 - A change in `lookup.js`, `german.js` or `arabic.js` for a pair must not change an answer of the five: compare over whole books. The scripts for that and for the browser are in `%LOCALAPPDATA%\recto-dictionaries\work\16` (`five.mjs`, `same.mjs`, `mute.mjs`, `lookup.mjs`, `page.mjs`, `arabic.mjs`, `more.mjs`).
 - Arabic in German is left out: the German Wiktionary has 371 Arabic words, 33 of 100 were found. Arabic in French is `beta` in `list.js`.
 

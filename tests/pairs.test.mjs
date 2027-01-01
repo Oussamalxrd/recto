@@ -12,7 +12,7 @@ import { find } from '../web/js/dictionary/find.js'
 import { list } from '../web/js/dictionary/list.js'
 import { Shelf } from '../web/js/dictionary/shelf.js'
 import { languages, languageFor, partsOfId, titleOf } from '../web/js/dictionary/languages.js'
-import { formIn, kindIn } from '../web/js/dictionary/terms.js'
+import { formIn, kindIn, aroundIn } from '../web/js/dictionary/terms.js'
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'recto-pairs-')), deflate = b => zlib.deflateRawSync(b)
 after(() => fs.rmSync(folder, { recursive: true, force: true }))
@@ -107,4 +107,15 @@ test('an entry without a meaning makes room for one of the same word, and for no
     assert.deepEqual(heard.map(x => [x.entry.w, x.entry.s.length]), [['hören', 1], ['gehört', 0]])
     const { list: [first, second] } = await look('de-en', 'einen')
     assert.deepEqual([first.entry.p, first.entry.s.length, second.entry.s[0].t], ['Artikel', 0, 'to unite'])
+})
+
+test('in Arabic how a word belongs to its base word is a phrase of its own, or nothing where it isn’t sure', () => {
+    const say = said => aroundIn('ar', said)?.join('Traum')
+    assert.equal(say('Dativ Plural'), 'جمع Traum، حالة الجر')
+    assert.equal(say('Genitiv Singular'), 'حالة الإضافة من Traum')
+    assert.deepEqual(['plural', 'participe passé', 'past tense'].map(say), ['جمع Traum', 'اسم المفعول من Traum', 'صيغة الماضي من Traum'])
+    for (const said of ['', 'Konjunktiv II', 'subjonctif présent', 'selten: Dativ Plural']) assert.equal(say(said), undefined)
+    assert.equal(aroundIn('en', 'Dativ Plural'), null)
+    assert.equal(languageFor('de-ar').around('[1] Dativ Plural; [2] Genitiv').join('Traum'), 'جمع Traum، حالة الجر')
+    assert.equal(languageFor('de-en').around, undefined)
 })

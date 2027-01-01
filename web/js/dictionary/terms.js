@@ -80,10 +80,10 @@ const FORMS = [
     [/[Kk]omparativ|comparative|comparatif/, 'comparative', 'comparatif', 'Komparativ', 'صيغة المقارنة'],
     [/[Ss]uperlative?|superlatif/, 'superlative', 'superlatif', 'Superlativ', 'صيغة التفضيل'],
     [/Genitiv/, 'genitive', 'génitif', 'Genitiv', 'حالة الإضافة'],
-    [/Dativ/, 'dative', 'datif', 'Dativ', 'حالة القابل'],
+    [/Dativ/, 'dative', 'datif', 'Dativ', 'حالة الجر'],
     [/Akkusativ|accusative/, 'accusative', 'accusatif', 'Akkusativ', 'حالة النصب'],
     [/Nominativ|nominative/, 'nominative', 'nominatif', 'Nominativ', 'حالة الرفع'],
-    [/genitive/, 'genitive', 'génitif', 'Genitiv', 'حالة الجر'],
+    [/genitive/, 'genitive', 'génitif', 'Genitiv', 'حالة الإضافة'],
     [/[Ff]éminin|[Ff]emini(?:ne|num)/, 'feminine', 'féminin', 'Femininum', 'مؤنث'],
     [/[Mm]asculin(?!e)|[Mm]as[kc]ulin(?:e|um)/, 'masculine', 'masculin', 'Maskulinum', 'مذكر'],
     [/Neutrum/, 'neuter', 'neutre', 'Neutrum', 'محايد'],
@@ -101,6 +101,28 @@ const FORMS = [
 ]
 // what an Arabic book writes together with a word
 const JOINED = { and: 'et', then: 'alors', 'with, by, in': 'avec, par, dans', 'to, for': 'à, pour', like: 'comme', will: '(futur)', '?': '?', the: 'le, la', my: 'mon', me: 'me', your: 'ton', you: 'te', 'you (two)': 'vous deux', his: 'son', him: 'le', her: 'son (à elle)', their: 'leur', them: 'les', 'them (two)': 'les deux', our: 'notre', us: 'nous' }
+
+// How a word belongs to its base word, in Arabic. There it is one phrase in an order of its own, so it can't be put together out of single
+// terms: "Dativ Plural" is جمع %، حالة الجر. % is the base word. Only what is surely right stands here; for everything else there is an arrow.
+const CASES = { Nominativ: 'حالة الرفع', Genitiv: 'حالة الإضافة', Dativ: 'حالة الجر', Akkusativ: 'حالة النصب' }
+const ARABIC = [
+    [/^(Nominativ|Genitiv|Dativ|Akkusativ) Plural$/, c => `جمع %، ${CASES[c]}`],
+    [/^(?:Variante für den )?(Nominativ|Genitiv|Dativ|Akkusativ)(?: Singular)?$/, c => `${CASES[c]} من %`],
+    [/^(?:Plural|pluriel|plural)$/, 'جمع %'], [/^singulier$/, 'مفرد %'],
+    [/^féminin pluriel$/, 'جمع المؤنث من %'], [/^masculin pluriel$/, 'جمع المذكر من %'],
+    [/^(?:féminin(?: singulier)?|weibliche Form|female equivalent)$/, 'صيغة المؤنث من %'], [/^(?:masculin(?: singulier)?|männliche Form)$/, 'صيغة المذكر من %'],
+    [/^(?:Präteritum|past tense)$/, 'صيغة الماضي من %'], [/^(?:Präsens|présent|present tense)$/, 'صيغة المضارع من %'], [/^futur$/, 'صيغة المستقبل من %'],
+    [/^passé simple$/, 'صيغة الماضي البسيط من %'], [/^imparfait$/, 'صيغة الماضي الناقص من %'], [/^conditionnel$/, 'صيغة الشرط من %'], [/^(?:Imperativ|impératif)$/, 'صيغة الأمر من %'],
+    [/^(?:Partizip Perfekt(?: Passiv)?|participe passé|past participle)$/, 'اسم المفعول من %'], [/^(?:Partizip Präsens|participe présent|present participle)$/, 'اسم الفاعل من %'],
+    [/^past tense and past participle$/, 'صيغة الماضي واسم المفعول من %'],
+    [/^(?:archaic|obsolete) present tense$/, 'صيغة المضارع القديمة من %'], [/^(?:archaic|obsolete) past tense$/, 'صيغة الماضي القديمة من %'],
+    [/^(?:Komparativ|comparative)$/, 'صيغة المقارنة من %'], [/^(?:Superlativ|superlative)$/, 'صيغة التفضيل من %'],
+    [/^(?:alte Schreibung|ancienne (?:orthographe|graphie)|(?:obsolete|archaic|dated) spelling)$/, 'كتابة قديمة لكلمة %'],
+    [/^(?:autre (?:orthographe|graphie)|variante (?:ortho|typo)graphique|(?:alternative|pronunciation|rare|nonstandard|informal|uncommon) spelling|alternative letter-case form)$/, 'كتابة أخرى لكلمة %'],
+    [/^British spelling$/, 'الكتابة البريطانية لكلمة %'], [/^American spelling$/, 'الكتابة الأمريكية لكلمة %'],
+    [/^(?:(?:obsolete|archaic|dated) form|ancienne forme)$/, 'صيغة قديمة من %'], [/^(?:variante?|alternative form|autre forme)$/, 'صيغة أخرى من %'],
+    [/^diminutive$/, 'تصغير %'],
+]
 
 const COLUMN = { en: 1, fr: 2, de: 3, ar: 4 }
 /** "Substantiv" in English: noun. */
@@ -121,3 +143,8 @@ export const formIn = (into, said) => {
     return into === 'ar' ? out.replaceAll(',', '،') : out
 }
 export const joinedIn = (into, means) => into === 'fr' ? JOINED[means] ?? means : means
+/** "Dativ Plural" in Arabic, round the base word: ['جمع ', '، حالة الجر']. Null if there is no sure way to say it. */
+export const aroundIn = (into, said) => {
+    const [test, how] = into === 'ar' && ARABIC.find(([test]) => test.test(said)) || []
+    return how ? (typeof how === 'string' ? how : how(test.exec(said)[1])).split('%') : null
+}
