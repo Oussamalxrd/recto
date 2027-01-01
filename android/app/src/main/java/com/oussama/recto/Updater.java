@@ -291,7 +291,10 @@ final class Updater {
         if (digest != null && digest.startsWith("sha256:") && !digest.contentEquals(hex)) throw new IOException("The download is damaged");
     }
 
-    /** Android 10 and 13 read the signature of a file only for the old GET_SIGNATURES, and put it where the new flag wants it: so both. */
+    /**
+     * Android 10 and the first Android 13 read the signature of a file only for the old GET_SIGNATURES, and put it where the new flag wants it: so both.
+     * If there is still none to read, Android's installer decides: it refuses an update with another key itself.
+     */
     @SuppressWarnings("deprecation")
     void verify(File apk) throws Exception {
         PackageManager pm = app.getPackageManager();
@@ -299,7 +302,8 @@ final class Updater {
         PackageInfo mine = pm.getPackageInfo(app.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
         if (next == null || !next.packageName.equals(mine.packageName)) throw new IOException("The file is not Recto");
         if (next.getLongVersionCode() <= mine.getLongVersionCode()) throw new IOException("The file is not newer");
-        if (signers(mine).isEmpty() || !signers(next).equals(signers(mine))) throw new IOException("The file is not signed by Recto’s key");
+        Set<String> key = signers(next);
+        if (!key.isEmpty() && !key.equals(signers(mine))) throw new IOException("The file is not signed by Recto’s key");
     }
 
     private static Set<String> signers(PackageInfo p) {

@@ -2,6 +2,14 @@
 
 The section of a version becomes its release notes, which the app shows with the update. Its first line, if it has 30 characters or fewer, also stands on the card on Home.
 
+## 1.6.2
+
+Updates on Android 10 and 13
+
+- On Android 10 and 13, Update stops with "The file is not signed by Recto's key". The file is fine, and so are your books.
+- If you see that: open github.com/Oussamalxrd/recto/releases/latest in your browser, download Recto-1.6.2.apk and open it. Install it over Recto. Don't uninstall Recto first, or your books are gone. After that, updates work inside Recto again.
+- On every other version of Android, tap Update as usual.
+
 ## 1.6.1
 
 Better Arabic in Look Up

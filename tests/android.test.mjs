@@ -29,7 +29,7 @@ const made = {
     // from the file each version reads the signature for other flags, as in its source (getPackageArchiveInfo)
     'android/content/pm/PackageManager': `package android.content.pm; public class PackageManager { public static class NameNotFoundException extends Exception { } public static final int GET_SIGNING_CERTIFICATES = 0x08000000, GET_SIGNATURES = 64; public static int android; public static String key;
         public PackageInfo getPackageInfo(String n, int f) throws NameNotFoundException { return new PackageInfo(1, (f & GET_SIGNING_CERTIFICATES) != 0 ? "recto" : null); }
-        public PackageInfo getPackageArchiveInfo(String p, int f) { if (key == null) return null; boolean old = android == 10 || android == 13, reads = (f & (old ? GET_SIGNATURES : GET_SIGNATURES | GET_SIGNING_CERTIFICATES)) != 0;
+        public PackageInfo getPackageArchiveInfo(String p, int f) { if (key == null) return null; boolean old = android == 10 || android == 13, reads = !key.equals("unread") && (f & (old ? GET_SIGNATURES : GET_SIGNATURES | GET_SIGNING_CERTIFICATES)) != 0;
             return new PackageInfo(2, reads && (f & GET_SIGNING_CERTIFICATES) != 0 ? key : null); } public boolean canRequestPackageInstalls() { return true; } public PackageInstaller getPackageInstaller() { return null; } }`,
     'android/content/pm/PackageInfo': 'package android.content.pm; public class PackageInfo { public String versionName = "1.0", packageName = "recto"; public SigningInfo signingInfo; final long code; PackageInfo(long code, String key) { this.code = code; if (key != null) signingInfo = new SigningInfo(key); } public long getLongVersionCode() { return code; } public static class SigningInfo { final String key; SigningInfo(String key) { this.key = key; } public Signature[] getApkContentsSigners() { return new Signature[] { new Signature(key) }; } } }',
     'android/content/pm/Signature': 'package android.content.pm; public class Signature { final String key; Signature(String key) { this.key = key; } public String toCharsString() { return key; } }',
@@ -530,6 +530,12 @@ test('Updater.java: what is tapped during a silent check comes as soon as it is 
             assert.equal((await hear(x => 'why' in x)).why, '', 'Android ' + android)
             order('verify', android, 'stranger')
             assert.match((await hear(x => 'why' in x)).why, /not signed by Recto/, 'Android ' + android)
+        }
+    })
+    await t.test('no key to read at all: Recto doesn\u2019t stop, Android\u2019s installer decides', async () => {
+        for (let android = 10; android <= 16; android++) {
+            order('verify', android, 'unread')
+            assert.equal((await hear(x => 'why' in x)).why, '', 'Android ' + android)
         }
     })
     await t.test('Updates: the reader hears that it looks, and what came of it', async () => {
