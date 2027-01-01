@@ -291,9 +291,11 @@ final class Updater {
         if (digest != null && digest.startsWith("sha256:") && !digest.contentEquals(hex)) throw new IOException("The download is damaged");
     }
 
-    private void verify(File apk) throws Exception {
+    /** Android 10 and 13 read the signature of a file only for the old GET_SIGNATURES, and put it where the new flag wants it: so both. */
+    @SuppressWarnings("deprecation")
+    void verify(File apk) throws Exception {
         PackageManager pm = app.getPackageManager();
-        PackageInfo next = pm.getPackageArchiveInfo(apk.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
+        PackageInfo next = pm.getPackageArchiveInfo(apk.getPath(), PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES);
         PackageInfo mine = pm.getPackageInfo(app.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
         if (next == null || !next.packageName.equals(mine.packageName)) throw new IOException("The file is not Recto");
         if (next.getLongVersionCode() <= mine.getLongVersionCode()) throw new IOException("The file is not newer");

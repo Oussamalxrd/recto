@@ -25,11 +25,14 @@ const made = {
         public Intent setPackage(String p) { return this; } public Intent addFlags(int f) { return this; } public String getAction() { return null; } public int getIntExtra(String k, int d) { return d; } public String getStringExtra(String k) { return null; } public <T> T getParcelableExtra(String k) { return null; } }`,
     'android/content/BroadcastReceiver': 'package android.content; public abstract class BroadcastReceiver { public abstract void onReceive(Context c, Intent i); }',
     'android/app/PendingIntent': 'package android.app; import android.content.*; public class PendingIntent { public static final int FLAG_UPDATE_CURRENT = 1, FLAG_MUTABLE = 2; public static PendingIntent getBroadcast(Context c, int i, Intent n, int f) { return null; } public Object getIntentSender() { return null; } }',
-    // what is downloaded is never Recto here, so nothing gets as far as an installation
-    'android/content/pm/PackageManager': `package android.content.pm; public class PackageManager { public static class NameNotFoundException extends Exception { } public static final int GET_SIGNING_CERTIFICATES = 1;
-        public PackageInfo getPackageInfo(String n, int f) throws NameNotFoundException { return new PackageInfo(); } public PackageInfo getPackageArchiveInfo(String p, int f) { return null; } public boolean canRequestPackageInstalls() { return true; } public PackageInstaller getPackageInstaller() { return null; } }`,
-    'android/content/pm/PackageInfo': 'package android.content.pm; public class PackageInfo { public String versionName = "1.0", packageName = "recto"; public SigningInfo signingInfo; public long getLongVersionCode() { return 1; } public static class SigningInfo { public Signature[] getApkContentsSigners() { return null; } } }',
-    'android/content/pm/Signature': 'package android.content.pm; public class Signature { public String toCharsString() { return ""; } }',
+    // What is downloaded is never Recto here, so nothing gets as far as an installation. Only `verify` sets an Android and the key of a file:
+    // from the file each version reads the signature for other flags, as in its source (getPackageArchiveInfo)
+    'android/content/pm/PackageManager': `package android.content.pm; public class PackageManager { public static class NameNotFoundException extends Exception { } public static final int GET_SIGNING_CERTIFICATES = 0x08000000, GET_SIGNATURES = 64; public static int android; public static String key;
+        public PackageInfo getPackageInfo(String n, int f) throws NameNotFoundException { return new PackageInfo(1, (f & GET_SIGNING_CERTIFICATES) != 0 ? "recto" : null); }
+        public PackageInfo getPackageArchiveInfo(String p, int f) { if (key == null) return null; boolean old = android == 10 || android == 13, reads = (f & (old ? GET_SIGNATURES : GET_SIGNATURES | GET_SIGNING_CERTIFICATES)) != 0;
+            return new PackageInfo(2, reads && (f & GET_SIGNING_CERTIFICATES) != 0 ? key : null); } public boolean canRequestPackageInstalls() { return true; } public PackageInstaller getPackageInstaller() { return null; } }`,
+    'android/content/pm/PackageInfo': 'package android.content.pm; public class PackageInfo { public String versionName = "1.0", packageName = "recto"; public SigningInfo signingInfo; final long code; PackageInfo(long code, String key) { this.code = code; if (key != null) signingInfo = new SigningInfo(key); } public long getLongVersionCode() { return code; } public static class SigningInfo { final String key; SigningInfo(String key) { this.key = key; } public Signature[] getApkContentsSigners() { return new Signature[] { new Signature(key) }; } } }',
+    'android/content/pm/Signature': 'package android.content.pm; public class Signature { final String key; Signature(String key) { this.key = key; } public String toCharsString() { return key; } }',
     'android/content/pm/PackageInstaller': `package android.content.pm; import java.io.*; public class PackageInstaller { public static final String EXTRA_STATUS = "", EXTRA_STATUS_MESSAGE = ""; public static final int STATUS_PENDING_USER_ACTION = -1, STATUS_SUCCESS = 0, STATUS_FAILURE = 1, STATUS_FAILURE_BLOCKED = 2, STATUS_FAILURE_ABORTED = 3, STATUS_FAILURE_STORAGE = 6;
         public static class SessionParams { public static final int MODE_FULL_INSTALL = 1, USER_ACTION_NOT_REQUIRED = 2; public SessionParams(int m) { } public void setAppPackageName(String n) { } public void setSize(long s) { } public void setRequireUserAction(int a) { } }
         public static class Session implements Closeable { public OutputStream openWrite(String n, long a, long b) { return null; } public void fsync(OutputStream o) { } public void commit(Object o) { } public void close() { } }
@@ -84,7 +87,9 @@ const made = {
         public static void main(String[] a) throws Exception { Drive.at = a[0];
             Updater u = Updater.of(new android.content.Context(new File(a[1]))); u.listen(UpdateOrders::say);
             BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
-            for (String l; (l = in.readLine()) != null; ) switch (l) {
+            for (String l; (l = in.readLine()) != null; ) switch (l.split(" ")[0]) {
+                case "verify": { String[] w = l.split(" "); android.content.pm.PackageManager.android = Integer.parseInt(w[1]); android.content.pm.PackageManager.key = w[2]; // an Android and the key of the file
+                    String why = ""; try { u.verify(new File(a[1], "x.apk")); } catch (Exception e) { why = e.getMessage(); } android.content.pm.PackageManager.key = null; say("{\\"why\\":\\"" + why + "\\"}"); break; }
                 case "silent": u.look((answered, version) -> say("{\\"over\\":" + answered + "}")); break;
                 case "updates": u.check(true); break;
                 case "update": u.install(); break; }
@@ -519,6 +524,14 @@ test('Updater.java: what is tapped during a silent check comes as soon as it is 
     fs.mkdirSync(at('root'))
     m.start(server.address().port)
 
+    await t.test('the key of the file is read on every Android, and only Recto\u2019s own counts', async () => {
+        for (let android = 10; android <= 16; android++) {
+            order('verify', android, 'recto')
+            assert.equal((await hear(x => 'why' in x)).why, '', 'Android ' + android)
+            order('verify', android, 'stranger')
+            assert.match((await hear(x => 'why' in x)).why, /not signed by Recto/, 'Android ' + android)
+        }
+    })
     await t.test('Updates: the reader hears that it looks, and what came of it', async () => {
         has()
         await looking()
